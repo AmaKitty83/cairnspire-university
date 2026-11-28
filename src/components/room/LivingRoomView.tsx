@@ -259,13 +259,15 @@ export function LivingRoomView({
   onOpenDashboard,
 }: LivingRoomViewProps) {
   const roomOnline = isDepartmentAuthorizedOnline(building.id, constitutionActive);
-  const [conventionLive, setConventionLive] = useState(building.id === 'commons');
+  const [conventionLive, setConventionLive] = useState(
+    building.id === 'commons' && !constitutionActive
+  );
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [rosterOpen, setRosterOpen] = useState(false);
 
   useEffect(() => {
-    setConventionLive(building.id === 'commons');
-  }, [building.id]);
+    setConventionLive(building.id === 'commons' && !constitutionActive);
+  }, [building.id, constitutionActive]);
 
   // Render tick triggers smooth React SVG updates for articulated joints & depth sorting
   const [, setFrameTick] = useState(0);
@@ -644,7 +646,7 @@ export function LivingRoomView({
               onClick={() => setConventionLive(true)}
               className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white shadow cursor-pointer"
             >
-              🏛️ Watch Convention Live
+              {constitutionActive ? '🏛️ Replay Convention' : '🏛️ Watch Convention Live'}
             </button>
           )}
           <button
