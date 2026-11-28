@@ -118,7 +118,13 @@ export function CourthouseInterior({ role, userEmail, logs }: CourthouseInterior
 
       {/* Log entries */}
       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-        {visibleLogs.length === 0 ? (
+        {!canWrite ? (
+          <div className="p-4 rounded-xl bg-[#eef4f8] border border-[#8fb2c9] text-xs text-[#224459] text-center">
+            <strong>Operator-Only Privacy Shield (Article III &amp; IX):</strong> Courthouse conduct
+            Cairns are restricted to Chancellor &amp; University operators and show display names
+            only.
+          </div>
+        ) : visibleLogs.length === 0 ? (
           <div className="p-4 rounded-xl bg-white/60 border border-[#c9a86a] text-xs text-[#6b4b28] text-center">
             No Cairns recorded in this category yet.
           </div>

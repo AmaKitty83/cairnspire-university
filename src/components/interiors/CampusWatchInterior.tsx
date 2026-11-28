@@ -5,6 +5,8 @@ import {
   createPermitRequest,
   decidePermit,
   formatTimestamp,
+  markPermitExecuted,
+  revokePermit,
   type PermitRecord,
   type RiskLevel,
 } from '../../services/firestoreService';
@@ -82,6 +84,24 @@ export function CampusWatchInterior({
       setFeedback(`Permit "${permit.title}" ${decision} and recorded in Courthouse Audit Log.`);
     } catch (err: unknown) {
       setFeedback(err instanceof Error ? err.message : 'Could not record permit decision.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePermitLifecycle(permit: PermitRecord, action: 'execute' | 'revoke') {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      if (action === 'execute') {
+        await markPermitExecuted(permit, userEmail);
+        setFeedback(`Permit "${permit.title}" marked EXECUTED and logged to Courthouse.`);
+      } else {
+        await revokePermit(permit, userEmail);
+        setFeedback(`Permit "${permit.title}" REVOKED by Chancellor and logged to Courthouse.`);
+      }
+    } catch (err: unknown) {
+      setFeedback(err instanceof Error ? err.message : 'Could not update permit lifecycle.');
     } finally {
       setBusy(false);
     }
@@ -218,6 +238,7 @@ export function CampusWatchInterior({
               <option value="external_message">External Message / Post</option>
               <option value="spending">Spending / Subscription</option>
               <option value="sharing">Sharing / Permissions</option>
+              <option value="data_deletion">Permanent Data Deletion</option>
               <option value="system_install">Software / Network Change</option>
               <option value="trading_rule">Stocks MCP Trading Rule</option>
               <option value="other">Other High-Impact Action</option>
@@ -267,14 +288,37 @@ export function CampusWatchInterior({
                   <div className="font-semibold text-[#331d0b]">{p.title}</div>
                   <div className="text-[11px] text-[#6b4b28]">
                     {p.departmentId} · {p.actionType}
+                    {p.expiresAt ? ` · Expires ${formatTimestamp(p.expiresAt)}` : ''}
                     {p.decisionNote ? ` · Note: ${p.decisionNote}` : ''}
                   </div>
+                  {p.status === 'approved' && canWrite && (
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <button
+                        disabled={busy}
+                        onClick={() => void handlePermitLifecycle(p, 'execute')}
+                        className="px-2 py-0.5 rounded bg-sky-700 hover:bg-sky-800 text-white text-[10px] font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        ✓ Mark Executed
+                      </button>
+                      {isChancellor && (
+                        <button
+                          disabled={busy}
+                          onClick={() => void handlePermitLifecycle(p, 'revoke')}
+                          className="px-2 py-0.5 rounded bg-red-700 hover:bg-red-800 text-white text-[10px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          ✕ Revoke
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
                     p.status === 'approved'
                       ? 'bg-emerald-100 text-emerald-900'
-                      : 'bg-red-100 text-red-900'
+                      : p.status === 'executed'
+                        ? 'bg-sky-100 text-sky-900'
+                        : 'bg-red-100 text-red-900'
                   }`}
                 >
                   {p.status}

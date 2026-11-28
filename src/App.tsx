@@ -84,10 +84,14 @@ export function App() {
       subscribeDepartments(setDepartments, onErr),
       subscribeProposals(setProposals, onErr),
       subscribePermits(setPermits, onErr),
-      subscribeConductLogs(setConductLogs, onErr),
       subscribeSkills(setSkills, onErr),
       subscribeAirBridges(setBridges, onErr),
     ];
+    if (role === 'chancellor' || role === 'university') {
+      unsubs.push(subscribeConductLogs(setConductLogs, onErr));
+    } else {
+      setConductLogs([]);
+    }
     if (role === 'chancellor') {
       unsubs.push(subscribeAccessRoles(setAccessRoles, onErr));
     }

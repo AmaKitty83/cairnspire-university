@@ -26,6 +26,7 @@ const STATUS_STYLES: Record<BridgeStatus, string> = {
   degraded: 'bg-orange-100 text-orange-900 border-orange-300',
   maintenance: 'bg-sky-100 text-sky-900 border-sky-300',
   offline: 'bg-red-100 text-red-900 border-red-300',
+  quarantined: 'bg-purple-100 text-purple-950 border-purple-400',
 };
 
 export function AirInterior({

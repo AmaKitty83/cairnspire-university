@@ -19,6 +19,7 @@ import {
   lerpJoints,
   type JointAngles,
 } from './ArticulatedSprite';
+import { CommonsConventionView } from './CommonsConventionView';
 import { PaintedLivingSprite } from './PaintedLivingSprite';
 
 interface LivingRoomViewProps {
@@ -258,8 +259,13 @@ export function LivingRoomView({
   onOpenDashboard,
 }: LivingRoomViewProps) {
   const roomOnline = isDepartmentAuthorizedOnline(building.id, constitutionActive);
+  const [conventionLive, setConventionLive] = useState(building.id === 'commons');
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [rosterOpen, setRosterOpen] = useState(false);
+
+  useEffect(() => {
+    setConventionLive(building.id === 'commons');
+  }, [building.id]);
 
   // Render tick triggers smooth React SVG updates for articulated joints & depth sorting
   const [, setFrameTick] = useState(0);
@@ -572,6 +578,17 @@ export function LivingRoomView({
     [room.floorPolygon]
   );
 
+  if (building.id === 'commons' && conventionLive) {
+    return (
+      <CommonsConventionView
+        onExitToCampus={onExitToCampus}
+        onOpenDashboard={onOpenDashboard}
+        onSwitchToCasual={() => setConventionLive(false)}
+        constitutionActive={constitutionActive}
+      />
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-[#1b120c] text-[#f7e8c6] select-none">
       {/* TOP ROOM HEADER */}
@@ -620,6 +637,14 @@ export function LivingRoomView({
               className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#2b1d13] shadow cursor-pointer"
             >
               ! {pendingPermitCount} Pending
+            </button>
+          )}
+          {building.id === 'commons' && !conventionLive && (
+            <button
+              onClick={() => setConventionLive(true)}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white shadow cursor-pointer"
+            >
+              🏛️ Watch Convention Live
             </button>
           )}
           <button

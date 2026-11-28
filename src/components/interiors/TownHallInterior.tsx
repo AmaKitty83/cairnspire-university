@@ -7,11 +7,15 @@ import {
   CONSTITUTION_WORKING_OUTLINE,
   CONVENTION_RULES_OF_ORDER,
 } from '../../data/governmentConventionPrep';
+import { CONSTITUTION_DRAFT_ARTICLES } from '../../data/constitutionalConventionSession';
 import {
   createProposal,
   decideProposalGate2,
+  fileConstitutionArticlesToTownHall,
   formatTimestamp,
+  getRatifiedConstitutionArticleCount,
   isCampusConstitutionRatified,
+  recordProposalGate1Audit,
   saveSkillRecord,
   type GovernanceProposal,
   type SkillRegistryRecord,
@@ -59,6 +63,50 @@ export function TownHallInterior({
   const canWrite = role === 'chancellor' || role === 'university';
   const isChancellor = role === 'chancellor';
   const constitutionActive = isCampusConstitutionRatified(proposals);
+  const ratifiedArticleCount = getRatifiedConstitutionArticleCount(proposals);
+
+  async function handleFileAll12Articles() {
+    if (!canWrite) return;
+    setPropBusy(true);
+    setPropMsg(null);
+    try {
+      const filed = await fileConstitutionArticlesToTownHall(
+        CONSTITUTION_DRAFT_ARTICLES,
+        proposals,
+        userEmail
+      );
+      setPropMsg(
+        filed > 0
+          ? `Filed ${filed} Constitutional Convention article(s) to Town Hall docket for Gate 1 Audit & Gate 2 Ratification.`
+          : 'All 12 Constitutional articles are already filed in Town Hall!'
+      );
+      setTab('proposals');
+    } catch (err: unknown) {
+      setPropMsg(err instanceof Error ? err.message : 'Failed to file Constitutional articles.');
+    } finally {
+      setPropBusy(false);
+    }
+  }
+
+  async function handleRecordGate1Passed(p: GovernanceProposal) {
+    if (!isChancellor) return;
+    setPropBusy(true);
+    setPropMsg(null);
+    try {
+      await recordProposalGate1Audit(
+        p.id,
+        p.title,
+        'passed',
+        p.gate1Notes || 'Passed Antigravity Gate 1 & Supreme Court Art. X.3 technical audit.',
+        userEmail
+      );
+      setPropMsg(`Gate 1 Audit marked PASSED for "${p.title}". Gate 2 Ratification is now unlocked.`);
+    } catch (err: unknown) {
+      setPropMsg(err instanceof Error ? err.message : 'Could not update Gate 1 status.');
+    } finally {
+      setPropBusy(false);
+    }
+  }
 
   async function handleCreateProposal(e: React.FormEvent) {
     e.preventDefault();
@@ -167,8 +215,20 @@ export function TownHallInterior({
           />
 
           <div className="p-3 rounded-xl bg-[#fff8e7] border border-[#b08647] space-y-2">
-            <div className="font-atlas font-bold text-sm text-[#3c230f]">
-              📜 Working Outline — Full Campus Constitution (Articles I–XII)
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-atlas font-bold text-sm text-[#3c230f]">
+                📜 Draft Campus Constitution (Articles I–XII · {ratifiedArticleCount}/12 Ratified)
+              </div>
+              {canWrite && (
+                <button
+                  type="button"
+                  disabled={propBusy}
+                  onClick={() => void handleFileAll12Articles()}
+                  className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {propBusy ? 'Filing…' : '📜 File All 12 Articles to Docket'}
+                </button>
+              )}
             </div>
             <div className="space-y-1.5">
               {CONSTITUTION_WORKING_OUTLINE.map((art) => (
@@ -347,6 +407,15 @@ export function TownHallInterior({
                     const gate1Ready = p.gate1Status === 'passed' || p.gate1Status === 'approved';
                     return (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {!gate1Ready && (
+                          <button
+                            disabled={propBusy}
+                            onClick={() => void handleRecordGate1Passed(p)}
+                            className="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            ✓ Record Gate 1 Audit Passed
+                          </button>
+                        )}
                         <button
                           disabled={propBusy || !gate1Ready}
                           onClick={() => void handleGate2(p, 'ratified')}

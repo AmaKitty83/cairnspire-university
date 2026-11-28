@@ -10,14 +10,14 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
-  type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, getSeedAllowlistEntries } from '../firebase';
 import { CONVENTION_BRIEFS, GOVERNMENT_BRANCH_IDS } from '../data/departmentRosters';
 
-export type DepartmentStatus = 'recruiting' | 'seated' | 'active';
+export type DepartmentStatus = 'recruiting' | 'seated' | 'active' | 'paused';
 export type Gate1Status =
   | 'draft'
   | 'pending'
@@ -28,7 +28,7 @@ export type Gate1Status =
   | 'needs_revision';
 export type Gate2Status = 'pending' | 'ratified' | 'rejected';
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
-export type PermitStatus = 'pending' | 'approved' | 'denied';
+export type PermitStatus = 'pending' | 'approved' | 'denied' | 'executed' | 'revoked';
 export type ConductCategory =
   | 'audit'
   | 'policy_violation'
@@ -50,7 +50,13 @@ export type BridgeType =
   | 'gpu_worker'
   | 'api'
   | 'custom';
-export type BridgeStatus = 'online' | 'offline' | 'degraded' | 'standby' | 'maintenance';
+export type BridgeStatus =
+  | 'online'
+  | 'offline'
+  | 'degraded'
+  | 'standby'
+  | 'maintenance'
+  | 'quarantined';
 
 export interface DepartmentRecord {
   id: string;
@@ -92,6 +98,11 @@ export interface PermitRecord {
   decisionNote: string;
   decidedBy: string;
   decidedAt?: Timestamp | null;
+  expiresAt?: Timestamp | null;
+  executedAt?: Timestamp | null;
+  executedBy?: string;
+  revokedAt?: Timestamp | null;
+  revokedBy?: string;
 }
 
 export interface ConductLogRecord {
@@ -148,13 +159,43 @@ export function formatTimestamp(ts?: Timestamp | null): string {
   });
 }
 
+/** Convert any email or operator identifier to a safe, email-free display name for Cairns & logs. */
+export function toSafeActorDisplayName(actorOrEmail: string): string {
+  const clean = actorOrEmail.trim();
+  if (!clean) return 'Campus Operator';
+  if (!clean.includes('@')) return clean.slice(0, 120);
+  const lower = clean.toLowerCase();
+  if (lower === 'amarette83@gmail.com') return 'Chancellor Amarette';
+  const local = clean.split('@')[0] || 'Campus Operator';
+  const formatted = local
+    .replace(/[._-]+/g, ' ')
+    .replace(/[^a-zA-Z0-9 ]/g, '')
+    .trim();
+  if (!formatted) return 'Campus Operator';
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1).slice(0, 119);
+}
+
+export function getRatifiedConstitutionArticleCount(proposals: GovernanceProposal[]): number {
+  const ratifiedArticles = new Set<string>();
+  for (const p of proposals) {
+    const gate1Ok = p.gate1Status === 'passed' || p.gate1Status === 'approved';
+    const gate2Ok = p.gate2Status === 'ratified';
+    if (!gate1Ok || !gate2Ok) continue;
+    const match = p.articleRef.trim().match(/^Constitution\s+Article\s+([IVX]+)\b/i);
+    if (match) ratifiedArticles.add(match[1].toUpperCase());
+  }
+  return ratifiedArticles.size;
+}
+
 export function isCampusConstitutionRatified(proposals: GovernanceProposal[]): boolean {
+  if (getRatifiedConstitutionArticleCount(proposals) >= 12) return true;
   return proposals.some((p) => {
     const gate1Ok = p.gate1Status === 'passed' || p.gate1Status === 'approved';
     const gate2Ok = p.gate2Status === 'ratified';
-    const isConstitutionDoc =
-      /campus constitution/i.test(p.title) || /^constitution\b/i.test(p.articleRef.trim());
-    return gate1Ok && gate2Ok && isConstitutionDoc;
+    const isConsolidated =
+      /full campus constitution|campus constitution \(consolidated\)/i.test(p.title) ||
+      /^constitution\s*$/i.test(p.articleRef.trim());
+    return gate1Ok && gate2Ok && isConsolidated;
   });
 }
 
@@ -337,6 +378,30 @@ export async function createProposal(
   });
 }
 
+export async function recordProposalGate1Audit(
+  proposalId: string,
+  proposalTitle: string,
+  gate1Status: Gate1Status,
+  gate1Notes: string,
+  chancellorEmail: string
+): Promise<void> {
+  const email = chancellorEmail.trim().toLowerCase();
+  await updateDoc(doc(db, 'governance_proposals', proposalId), {
+    gate1Status,
+    gate1Notes: gate1Notes.trim().slice(0, 4000),
+    updatedAt: serverTimestamp(),
+    updatedBy: email,
+  });
+  await appendConductLog({
+    category: 'governance',
+    severity: 'info',
+    departmentId: 'town-hall',
+    actor: toSafeActorDisplayName(email),
+    summary: `Gate 1 Audit marked ${gate1Status.toUpperCase()} for "${proposalTitle}".`,
+    remediationOrder: '',
+  });
+}
+
 export async function decideProposalGate2(
   proposalId: string,
   proposalTitle: string,
@@ -355,10 +420,62 @@ export async function decideProposalGate2(
     category: 'governance',
     severity: 'info',
     departmentId: 'town-hall',
-    actor: email,
+    actor: toSafeActorDisplayName(email),
     summary: `Chancellor Gate 2 ${decision.toUpperCase()} proposal "${proposalTitle}".`,
     remediationOrder: '',
   });
+}
+
+export async function fileConstitutionArticlesToTownHall(
+  articles: Array<{
+    number: string;
+    title: string;
+    sponsorDept: string;
+    summary: string;
+    body: string;
+    gate1AuditNote: string;
+  }>,
+  existingProposals: GovernanceProposal[],
+  actorEmail: string
+): Promise<number> {
+  const email = actorEmail.trim().toLowerCase();
+  const existingRefs = new Set(existingProposals.map((p) => p.articleRef.trim().toLowerCase()));
+  let filedCount = 0;
+
+  for (const art of articles) {
+    const articleRef = `Constitution ${art.number}`.trim();
+    if (existingRefs.has(articleRef.toLowerCase())) continue;
+    await addDoc(collection(db, 'governance_proposals'), {
+      title: `${art.number} — ${art.title}`.slice(0, 200),
+      articleRef: articleRef.slice(0, 100),
+      summary: art.summary.trim().slice(0, 500),
+      body: art.body.trim().slice(0, 20000),
+      proposedByDept: art.sponsorDept || 'town-hall',
+      gate1Status: 'pending' as Gate1Status,
+      gate1Notes: art.gate1AuditNote.trim().slice(0, 4000),
+      gate2Status: 'pending' as Gate2Status,
+      gate2DecidedAt: null,
+      gate2DecidedBy: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      createdBy: email,
+      updatedBy: email,
+    });
+    filedCount += 1;
+  }
+
+  if (filedCount > 0) {
+    await appendConductLog({
+      category: 'governance',
+      severity: 'info',
+      departmentId: 'town-hall',
+      actor: toSafeActorDisplayName(email),
+      summary: `Filed ${filedCount} Constitutional Convention draft article(s) to Town Hall docket for Gate 1 Audit & Gate 2 Chancellor Ratification.`,
+      remediationOrder: '',
+    });
+  }
+
+  return filedCount;
 }
 
 export async function createPermitRequest(
@@ -400,21 +517,67 @@ export async function decidePermit(
   permit: PermitRecord,
   decision: 'approved' | 'denied',
   decisionNote: string,
-  chancellorEmail: string
+  chancellorEmail: string,
+  ttlHours = 24
 ): Promise<void> {
   const email = chancellorEmail.trim().toLowerCase();
-  await updateDoc(doc(db, 'permits', permit.id), {
+  const payload: Record<string, unknown> = {
     status: decision,
     decisionNote: decisionNote.trim().slice(0, 2000),
     decidedBy: email,
     decidedAt: serverTimestamp(),
-  });
+  };
+  if (decision === 'approved') {
+    const safeHours = Math.max(1, Math.min(24 * 30, ttlHours));
+    payload.expiresAt = Timestamp.fromMillis(Date.now() + safeHours * 60 * 60 * 1000);
+  }
+  await updateDoc(doc(db, 'permits', permit.id), payload);
   await appendConductLog({
     category: 'permit_audit',
     severity: decision === 'denied' ? 'low' : 'info',
     departmentId: permit.departmentId,
-    actor: email,
+    actor: toSafeActorDisplayName(email),
     summary: `Chancellor ${decision.toUpperCase()} ! Permit "${permit.title}"${decisionNote.trim() ? ` — Note: ${decisionNote.trim()}` : ''}.`,
+    remediationOrder: '',
+  });
+}
+
+export async function markPermitExecuted(
+  permit: PermitRecord,
+  actorEmail: string
+): Promise<void> {
+  const displayActor = toSafeActorDisplayName(actorEmail);
+  await updateDoc(doc(db, 'permits', permit.id), {
+    status: 'executed',
+    executedAt: serverTimestamp(),
+    executedBy: displayActor,
+  });
+  await appendConductLog({
+    category: 'permit_audit',
+    severity: 'info',
+    departmentId: permit.departmentId,
+    actor: displayActor,
+    summary: `Marked ! Permit "${permit.title}" EXECUTED.`,
+    remediationOrder: '',
+  });
+}
+
+export async function revokePermit(
+  permit: PermitRecord,
+  chancellorEmail: string
+): Promise<void> {
+  const displayActor = toSafeActorDisplayName(chancellorEmail);
+  await updateDoc(doc(db, 'permits', permit.id), {
+    status: 'revoked',
+    revokedAt: serverTimestamp(),
+    revokedBy: displayActor,
+  });
+  await appendConductLog({
+    category: 'permit_audit',
+    severity: 'medium',
+    departmentId: permit.departmentId,
+    actor: displayActor,
+    summary: `Chancellor REVOKED ! Permit "${permit.title}".`,
     remediationOrder: '',
   });
 }
@@ -431,7 +594,7 @@ export async function appendConductLog(input: {
     category: input.category,
     severity: input.severity,
     departmentId: input.departmentId,
-    actor: input.actor.trim().slice(0, 120),
+    actor: toSafeActorDisplayName(input.actor),
     summary: input.summary.trim().slice(0, 4000),
     remediationOrder: input.remediationOrder.trim().slice(0, 4000),
     createdAt: serverTimestamp(),
@@ -494,6 +657,14 @@ export async function saveAirBridge(
     updatedAt: serverTimestamp(),
     updatedBy: email,
   });
+  await appendConductLog({
+    category: 'governance',
+    severity: input.status === 'quarantined' ? 'high' : 'info',
+    departmentId: 'air',
+    actor: toSafeActorDisplayName(email),
+    summary: `Updated AIR Bridge "${input.name.trim()}" (${input.type} · ${input.status}).`,
+    remediationOrder: '',
+  });
 }
 
 export async function upsertAccessRole(
@@ -505,17 +676,37 @@ export async function upsertAccessRole(
 ): Promise<void> {
   const target = emailLower.trim().toLowerCase();
   const actor = chancellorEmail.trim().toLowerCase();
+  const safeName = displayName.trim().slice(0, 100);
   await setDoc(doc(db, 'access_roles', target), {
     role,
-    displayName: displayName.trim().slice(0, 100),
+    displayName: safeName,
     notes: notes.trim().slice(0, 500),
     updatedAt: serverTimestamp(),
     updatedBy: actor,
   });
+  await appendConductLog({
+    category: 'governance',
+    severity: 'info',
+    departmentId: 'air',
+    actor: toSafeActorDisplayName(actor),
+    summary: `Updated campus access role for ${safeName || 'campus member'} (${role}).`,
+    remediationOrder: '',
+  });
 }
 
-export async function removeAccessRole(emailLower: string): Promise<void> {
+export async function removeAccessRole(
+  emailLower: string,
+  chancellorEmail = 'Chancellor Amarette'
+): Promise<void> {
   await deleteDoc(doc(db, 'access_roles', emailLower.trim().toLowerCase()));
+  await appendConductLog({
+    category: 'governance',
+    severity: 'low',
+    departmentId: 'air',
+    actor: toSafeActorDisplayName(chancellorEmail),
+    summary: 'Removed a campus access role entry (email redacted per Article III).',
+    remediationOrder: '',
+  });
 }
 
 export async function seatAllConventionReps(

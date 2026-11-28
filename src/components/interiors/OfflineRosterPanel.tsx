@@ -74,10 +74,16 @@ export function OfflineRosterPanel({
                       className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
                         isOnline
                           ? 'bg-emerald-100 text-emerald-900'
-                          : 'bg-slate-200 text-slate-800'
+                          : slot.isRep
+                            ? 'bg-amber-100 text-amber-950'
+                            : 'bg-slate-200 text-slate-800'
                       }`}
                     >
-                      {isOnline ? '🟢 Online' : '⏸️ Offline'}
+                      {isOnline
+                        ? '🟢 Online'
+                        : slot.isRep
+                          ? '🏛️ At Convention'
+                          : '⏸️ Paused'}
                     </span>
                   </div>
                 </div>

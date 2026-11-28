@@ -311,6 +311,7 @@ export function CampusMap({
   const pendingPermitCount = permits.filter((p) => p.status === 'pending').length;
   const canPreviewFamily = role === 'chancellor' || role === 'university';
   const watchBuilding = BUILDINGS.find((b) => b.id === 'executive') || null;
+  const commonsBuilding = BUILDINGS.find((b) => b.id === 'commons') || null;
 
   return (
     <div className="h-screen w-screen flex flex-col select-none">
@@ -333,6 +334,17 @@ export function CampusMap({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {commonsBuilding && !constitutionActive && (
+            <button
+              onClick={() => {
+                focusBuilding(commonsBuilding);
+                enterBuilding(commonsBuilding, 'zone');
+              }}
+              className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 border border-emerald-300/70 text-white shadow cursor-pointer animate-pulse"
+            >
+              🏛️ Watch Convention Live
+            </button>
+          )}
           {pendingPermitCount > 0 && watchBuilding && (
             <button
               onClick={() => {

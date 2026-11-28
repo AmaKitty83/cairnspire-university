@@ -21,22 +21,22 @@ rules_version = '2';
 //    Document ID: {deptId} (lowercase slug ^[a-z0-9][a-z0-9_-]{0,63}$)
 //    Fields:
 //      - repName: string (required, 1..120 chars)
-//      - status: string (required, enum: 'recruiting' | 'seated' | 'active')
+//      - status: string (required, enum: 'recruiting' | 'seated' | 'active' | 'paused')
 //      - notes: string (required, 0..2000 chars)
 //      - updatedAt: timestamp (required)
 //      - updatedBy: string (required, 1..254 chars, matches caller email)
 //
-// 3. Collection: governance_proposals
+// 3. Collection: governance_proposals (Two-Gate Hard Lock)
 //    Document ID: {proposalId}
 //    Fields:
-//      - title: string (required, 1..200 chars)
-//      - articleRef: string (required, 0..100 chars)
-//      - summary: string (required, 1..500 chars)
-//      - body: string (required, 1..20000 chars)
+//      - title: string (required, 1..200 chars; immutable once gate1Status in ['passed','approved'] unless Chancellor reverts gate1Status to 'needs_revision'|'review')
+//      - articleRef: string (required, 0..100 chars; same Gate 1 lock)
+//      - summary: string (required, 1..500 chars; same Gate 1 lock)
+//      - body: string (required, 1..20000 chars; same Gate 1 lock)
 //      - proposedByDept: string (required, slug 1..64 chars)
-//      - gate1Status: string (required, enum: 'draft' | 'pending' | 'review' | 'passed' | 'approved' | 'rejected' | 'needs_revision')
+//      - gate1Status: string (required, enum: 'draft' | 'pending' | 'review' | 'passed' | 'approved' | 'rejected' | 'needs_revision'; create locked to 'draft'|'pending'; only Chancellor may set 'passed'|'approved')
 //      - gate1Notes: string (required, 0..4000 chars)
-//      - gate2Status: string (required, enum: 'pending' | 'ratified' | 'rejected'; non-Chancellor locked to 'pending')
+//      - gate2Status: string (required, enum: 'pending' | 'ratified' | 'rejected'; create locked to 'pending' for everyone; 'ratified' requires gate1Status in ['passed','approved'] AND Chancellor)
 //      - gate2DecidedAt: timestamp | null (optional; required timestamp when gate2Status != 'pending')
 //      - gate2DecidedBy: string (optional, 0..254 chars; required Chancellor email when gate2Status != 'pending')
 //      - createdAt: timestamp (required, immutable on update)
@@ -53,20 +53,26 @@ rules_version = '2';
 //      - actionType: string (required, 1..80 chars, immutable on update)
 //      - details: string (required, 1..8000 chars, immutable on update)
 //      - riskLevel: string (required, enum: 'low' | 'medium' | 'high' | 'critical', immutable on update)
-//      - status: string (required, enum: 'pending' | 'approved' | 'denied'; must create as 'pending'; Chancellor transitions pending -> approved/denied once)
+//      - status: string (required, enum: 'pending' | 'approved' | 'denied' | 'executed' | 'revoked'; must create as 'pending'; terminal: denied, executed, revoked)
 //      - createdAt: timestamp (required, immutable on update)
 //      - decisionNote: string (required, 0..2000 chars; must be '' on create)
 //      - decidedBy: string (required, 0..254 chars; must be '' on create; matches Chancellor email on decision)
 //      - decidedAt: timestamp | null (required; must be null on create; must be timestamp on decision)
+//      - expiresAt: timestamp | null (optional; absent/null on create & denial; required future timestamp <= 30d on approval)
+//      - executedAt: timestamp | null (optional; absent/null on create; required timestamp on execution)
+//      - executedBy: string | null (optional, 0..120 chars, no '@'; absent/null on create; required 1..120 non-email on execution)
+//      - revokedAt: timestamp | null (optional; absent/null on create; required timestamp on revocation)
+//      - revokedBy: string | null (optional, 0..120 chars, no '@'; absent/null on create; required 1..120 non-email on revocation)
 //    Delete: DENIED for all users (immutable audit record).
 //
 // 5. Collection: conduct_logs (Courthouse — Article IX.2 No Tampering)
 //    Document ID: {logId}
+//    Access: Read & create restricted to Chancellor & University (`isCampusOperator`); Guests denied.
 //    Fields:
 //      - category: string (required, enum: 'audit' | 'policy_violation' | 'watchdog_alert' | 'remediation' | 'permit_audit' | 'governance' | 'incident' | 'commendation')
 //      - severity: string (required, enum: 'info' | 'low' | 'medium' | 'high' | 'critical')
 //      - departmentId: string (required, slug 1..64 chars)
-//      - actor: string (required, 1..120 chars)
+//      - actor: string (required, 1..120 chars, display name only — no '@')
 //      - summary: string (required, 1..4000 chars)
 //      - remediationOrder: string (required, 0..4000 chars)
 //      - createdAt: timestamp (required)
@@ -79,8 +85,9 @@ rules_version = '2';
 //      - scope: string (required, enum: 'campus' | 'department' | 'local' | 'external' | 'restricted')
 //      - departmentId: string (required, slug 1..64 chars)
 //      - description: string (required, 1..2000 chars)
-//      - status: string (required, enum: 'draft' | 'active' | 'under_review' | 'deprecated' | 'revoked')
+//      - status: string (required, enum: 'draft' | 'active' | 'under_review' | 'deprecated' | 'revoked'; transitioning to 'revoked' requires Chancellor OR operator with ruled/closed court_cases doc having defenseBriefFiled == true)
 //      - location: string (required, 0..500 chars)
+//      - revocationCaseId: string (optional, 0..64 chars; valid slug referencing court_cases doc when non-Chancellor revokes)
 //      - updatedAt: timestamp (required)
 //      - updatedBy: string (required, 1..254 chars, matches caller email)
 //
@@ -90,7 +97,7 @@ rules_version = '2';
 //      - name: string (required, 1..120 chars)
 //      - host: string (required, 1..255 chars)
 //      - type: string (required, enum: 'comfyui' | 'agent_zero' | 'mcp' | 'ollama' | 'llm' | 'gpu_worker' | 'api' | 'custom')
-//      - status: string (required, enum: 'online' | 'offline' | 'degraded' | 'standby' | 'maintenance')
+//      - status: string (required, enum: 'online' | 'offline' | 'degraded' | 'standby' | 'maintenance' | 'quarantined')
 //      - hardware: string (required, 0..300 chars)
 //      - notes: string (required, 0..2000 chars)
 //      - updatedAt: timestamp (required)
@@ -156,6 +163,54 @@ rules_version = '2';
 //             Chancellor and University (`isCampusOperator`) only for create, update, and delete.
 //     Covers Campus Workspaces: Geology, Communications, Social Media, Research & Development.
 //     Validated via isValidVaultDocument with UID and immutable createdAt protections.
+//
+// 17. Collection: detainments/{detainmentId} (Executive Quarantine Ledger)
+//     Access: Read, create, update restricted to `isCampusOperator()`; Delete: DENIED.
+//     Fields:
+//       - targetType: string (required, enum: 'agent' | 'skill' | 'bridge' | 'department')
+//       - targetId: string (required, slug 1..64 chars)
+//       - targetLabel: string (required, 1..120 chars)
+//       - triggerArticle: string (required, 1..40 chars)
+//       - reason: string (required, 1..2000 chars)
+//       - status: string (required, enum: 'detained' | 'referred' | 'released'; create='detained'; terminal='released')
+//       - courtTier: string (required, enum: 'unassigned' | 'civil_criminal' | 'grand' | 'supreme'; create='unassigned')
+//       - caseId: string (required, 0..64 chars; create=''; valid slug on referral)
+//       - releaseBasis: string (required, enum: '' | 'court_ruling' | 'chancellor_override'; create='')
+//       - createdAt: timestamp (required, immutable on update)
+//       - createdBy: string (required, 1..120 chars, no '@', immutable on update)
+//       - releasedAt: timestamp | null (required; create=null; timestamp on release)
+//       - releasedBy: string (required, 0..120 chars, no '@'; create=''; 1..120 chars on release)
+//
+// 18. Collection: court_cases/{caseId}
+//     Document ID: {caseId} (lowercase slug ^[a-z0-9][a-z0-9_-]{0,63}$)
+//     Access: Read, create, update restricted to `isCampusOperator()`; Delete: DENIED.
+//     Fields:
+//       - title: string (required, 1..200 chars)
+//       - courtTier: string (required, enum: 'civil_criminal' | 'grand' | 'supreme')
+//       - status: string (required, enum: 'filed' | 'hearing' | 'ruled' | 'appealed' | 'closed'; create='filed')
+//       - defendantLabel: string (required, 1..120 chars)
+//       - articleCited: string (required, 0..100 chars)
+//       - summary: string (required, 1..4000 chars)
+//       - defenseBriefFiled: bool (required; create=false; must be true for civil_criminal when status='ruled')
+//       - ruling: string (required, 0..4000 chars; create=''; non-empty when status='ruled')
+//       - detainmentId: string (required, 0..64 chars)
+//       - createdAt: timestamp (required, immutable on update)
+//       - updatedAt: timestamp (required)
+//       - createdBy: string (required, 1..120 chars, no '@', immutable on update)
+//       - updatedBy: string (required, 1..120 chars, no '@')
+//
+// 19. Collection: remediation_orders/{orderId}
+//     Access: Read, create, update restricted to `isCampusOperator()`; Delete: DENIED.
+//     Fields:
+//       - caseId: string (required, slug 1..64 chars, immutable on update)
+//       - skillId: string (required, 0..64 chars)
+//       - defect: string (required, 1..2000 chars)
+//       - verification: string (required, 1..2000 chars)
+//       - status: string (required, enum: 'open' | 'in_rd' | 'recertified' | 'closed'; create='open')
+//       - createdAt: timestamp (required, immutable on update)
+//       - updatedAt: timestamp (required)
+//       - createdBy: string (required, 1..120 chars, no '@', immutable on update)
+//       - updatedBy: string (required, 1..120 chars, no '@')
 //
 // ===============================================================
 
@@ -295,6 +350,11 @@ service cloud.firestore {
         val.lower() == authEmailLower();
     }
 
+    function isNonEmailString(val, minLen, maxLen) {
+      return isValidString(val, minLen, maxLen) &&
+        !val.matches('(?s).*@.*');
+    }
+
     // ===============================================================
     // Domain Validators (Invoked in BOTH create and update rules)
     // ===============================================================
@@ -316,7 +376,7 @@ service cloud.firestore {
         hasOnlyAllowedFields(data, ['repName', 'status', 'notes', 'updatedAt', 'updatedBy']) &&
         hasRequiredFields(data, ['repName', 'status', 'notes', 'updatedAt', 'updatedBy']) &&
         isValidString(data.repName, 1, 120) &&
-        data.status in ['recruiting', 'seated', 'active'] &&
+        data.status in ['recruiting', 'seated', 'active', 'paused'] &&
         isValidString(data.notes, 0, 2000) &&
         data.updatedAt is timestamp &&
         isCallerEmail(data.updatedBy);
@@ -342,6 +402,7 @@ service cloud.firestore {
         data.gate1Status in ['draft', 'pending', 'review', 'passed', 'approved', 'rejected', 'needs_revision'] &&
         isValidString(data.gate1Notes, 0, 4000) &&
         data.gate2Status in ['pending', 'ratified', 'rejected'] &&
+        (data.gate2Status != 'ratified' || data.gate1Status in ['passed', 'approved']) &&
         (!('gate2DecidedAt' in data) || data.gate2DecidedAt == null || data.gate2DecidedAt is timestamp) &&
         (!('gate2DecidedBy' in data) || isValidString(data.gate2DecidedBy, 0, 254)) &&
         data.createdAt is timestamp &&
@@ -361,7 +422,8 @@ service cloud.firestore {
     function isValidPermit(data) {
       return hasOnlyAllowedFields(data, [
           'title', 'departmentId', 'requestedBy', 'actionType', 'details',
-          'riskLevel', 'status', 'createdAt', 'decisionNote', 'decidedBy', 'decidedAt'
+          'riskLevel', 'status', 'createdAt', 'decisionNote', 'decidedBy', 'decidedAt',
+          'expiresAt', 'executedAt', 'executedBy', 'revokedAt', 'revokedBy'
         ]) &&
         hasRequiredFields(data, [
           'title', 'departmentId', 'requestedBy', 'actionType', 'details',
@@ -373,11 +435,16 @@ service cloud.firestore {
         isValidString(data.actionType, 1, 80) &&
         isValidString(data.details, 1, 8000) &&
         data.riskLevel in ['low', 'medium', 'high', 'critical'] &&
-        data.status in ['pending', 'approved', 'denied'] &&
+        data.status in ['pending', 'approved', 'denied', 'executed', 'revoked'] &&
         data.createdAt is timestamp &&
         isValidString(data.decisionNote, 0, 2000) &&
         isValidString(data.decidedBy, 0, 254) &&
-        (data.decidedAt == null || data.decidedAt is timestamp);
+        (data.decidedAt == null || data.decidedAt is timestamp) &&
+        (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
+        (!('executedAt' in data) || data.executedAt == null || data.executedAt is timestamp) &&
+        (!('executedBy' in data) || data.executedBy == null || isNonEmailString(data.executedBy, 0, 120)) &&
+        (!('revokedAt' in data) || data.revokedAt == null || data.revokedAt is timestamp) &&
+        (!('revokedBy' in data) || data.revokedBy == null || isNonEmailString(data.revokedBy, 0, 120));
     }
 
     function isValidConductLog(data) {
@@ -395,7 +462,7 @@ service cloud.firestore {
         ] &&
         data.severity in ['info', 'low', 'medium', 'high', 'critical'] &&
         isValidSlug(data.departmentId) &&
-        isValidString(data.actor, 1, 120) &&
+        isNonEmailString(data.actor, 1, 120) &&
         isValidString(data.summary, 1, 4000) &&
         isValidString(data.remediationOrder, 0, 4000) &&
         data.createdAt is timestamp;
@@ -404,7 +471,7 @@ service cloud.firestore {
     function isValidSkill(data) {
       return hasOnlyAllowedFields(data, [
           'name', 'scope', 'departmentId', 'description',
-          'status', 'location', 'updatedAt', 'updatedBy'
+          'status', 'location', 'revocationCaseId', 'updatedAt', 'updatedBy'
         ]) &&
         hasRequiredFields(data, [
           'name', 'scope', 'departmentId', 'description',
@@ -416,8 +483,20 @@ service cloud.firestore {
         isValidString(data.description, 1, 2000) &&
         data.status in ['draft', 'active', 'under_review', 'deprecated', 'revoked'] &&
         isValidString(data.location, 0, 500) &&
+        isValidOptionalString(data, 'revocationCaseId', 0, 64) &&
         data.updatedAt is timestamp &&
         isCallerEmail(data.updatedBy);
+    }
+
+    function canRevokeSkill(data) {
+      return isChancellor() || (
+        isCampusOperator() &&
+        'revocationCaseId' in data &&
+        isValidSlug(data.revocationCaseId) &&
+        exists(/databases/$(database)/documents/court_cases/$(data.revocationCaseId)) &&
+        get(/databases/$(database)/documents/court_cases/$(data.revocationCaseId)).data.status in ['ruled', 'closed'] &&
+        get(/databases/$(database)/documents/court_cases/$(data.revocationCaseId)).data.defenseBriefFiled == true
+      );
     }
 
     function isValidAirBridge(data) {
@@ -432,11 +511,84 @@ service cloud.firestore {
         isValidString(data.name, 1, 120) &&
         isValidString(data.host, 1, 255) &&
         data.type in ['comfyui', 'agent_zero', 'mcp', 'ollama', 'llm', 'gpu_worker', 'api', 'custom'] &&
-        data.status in ['online', 'offline', 'degraded', 'standby', 'maintenance'] &&
+        data.status in ['online', 'offline', 'degraded', 'standby', 'maintenance', 'quarantined'] &&
         isValidString(data.hardware, 0, 300) &&
         isValidString(data.notes, 0, 2000) &&
         data.updatedAt is timestamp &&
         isCallerEmail(data.updatedBy);
+    }
+
+    function isValidDetainment(data) {
+      return hasOnlyAllowedFields(data, [
+          'targetType', 'targetId', 'targetLabel', 'triggerArticle', 'reason',
+          'status', 'courtTier', 'caseId', 'releaseBasis',
+          'createdAt', 'createdBy', 'releasedAt', 'releasedBy'
+        ]) &&
+        hasRequiredFields(data, [
+          'targetType', 'targetId', 'targetLabel', 'triggerArticle', 'reason',
+          'status', 'courtTier', 'caseId', 'releaseBasis',
+          'createdAt', 'createdBy', 'releasedAt', 'releasedBy'
+        ]) &&
+        data.targetType in ['agent', 'skill', 'bridge', 'department'] &&
+        isValidSlug(data.targetId) &&
+        isValidString(data.targetLabel, 1, 120) &&
+        isValidString(data.triggerArticle, 1, 40) &&
+        isValidString(data.reason, 1, 2000) &&
+        data.status in ['detained', 'referred', 'released'] &&
+        data.courtTier in ['unassigned', 'civil_criminal', 'grand', 'supreme'] &&
+        isValidString(data.caseId, 0, 64) &&
+        data.releaseBasis in ['', 'court_ruling', 'chancellor_override'] &&
+        data.createdAt is timestamp &&
+        isNonEmailString(data.createdBy, 1, 120) &&
+        (data.releasedAt == null || data.releasedAt is timestamp) &&
+        isNonEmailString(data.releasedBy, 0, 120);
+    }
+
+    function isValidCourtCase(data, caseId) {
+      return isValidSlug(caseId) &&
+        hasOnlyAllowedFields(data, [
+          'title', 'courtTier', 'status', 'defendantLabel', 'articleCited',
+          'summary', 'defenseBriefFiled', 'ruling', 'detainmentId',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'courtTier', 'status', 'defendantLabel', 'articleCited',
+          'summary', 'defenseBriefFiled', 'ruling', 'detainmentId',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        data.courtTier in ['civil_criminal', 'grand', 'supreme'] &&
+        data.status in ['filed', 'hearing', 'ruled', 'appealed', 'closed'] &&
+        isValidString(data.defendantLabel, 1, 120) &&
+        isValidString(data.articleCited, 0, 100) &&
+        isValidString(data.summary, 1, 4000) &&
+        data.defenseBriefFiled is bool &&
+        isValidString(data.ruling, 0, 4000) &&
+        isValidString(data.detainmentId, 0, 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isNonEmailString(data.createdBy, 1, 120) &&
+        isNonEmailString(data.updatedBy, 1, 120);
+    }
+
+    function isValidRemediationOrder(data) {
+      return hasOnlyAllowedFields(data, [
+          'caseId', 'skillId', 'defect', 'verification', 'status',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
+        ]) &&
+        hasRequiredFields(data, [
+          'caseId', 'skillId', 'defect', 'verification', 'status',
+          'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
+        ]) &&
+        isValidSlug(data.caseId) &&
+        isValidString(data.skillId, 0, 64) &&
+        isValidString(data.defect, 1, 2000) &&
+        isValidString(data.verification, 1, 2000) &&
+        data.status in ['open', 'in_rd', 'recertified', 'closed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isNonEmailString(data.createdBy, 1, 120) &&
+        isNonEmailString(data.updatedBy, 1, 120);
     }
 
     // Flexible bounded validator for sanctuary & private vault documents
@@ -495,29 +647,41 @@ service cloud.firestore {
       allow delete: if isChancellor();
     }
 
-    // 3. Governance Proposals (Town Hall — Gate 1 Drafts & Gate 2 Chancellor Ratification)
+    // 3. Governance Proposals (Town Hall — Two-Gate Hard Lock)
     match /governance_proposals/{proposalId} {
       allow read: if isCampusReader();
       allow create: if isCampusOperator() &&
         isValidGovernanceProposal(request.resource.data) &&
         isCallerEmail(request.resource.data.createdBy) &&
-        (isChancellor() || request.resource.data.gate2Status == 'pending');
+        request.resource.data.gate2Status == 'pending' &&
+        request.resource.data.gate1Status in ['draft', 'pending'];
       allow update: if isCampusOperator() &&
         isValidGovernanceProposal(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt', 'createdBy']) &&
+        (
+          !(resource.data.gate1Status in ['passed', 'approved']) ||
+          areImmutableFieldsUnchanged(['title', 'articleRef', 'summary', 'body']) ||
+          (isChancellor() && request.resource.data.gate1Status in ['needs_revision', 'review'])
+        ) &&
         (
           isChancellor() ||
           (
             isUniversity() &&
             resource.data.gate2Status == 'pending' &&
             request.resource.data.gate2Status == 'pending' &&
-            areImmutableFieldsUnchanged(['gate2Status', 'gate2DecidedAt', 'gate2DecidedBy'])
+            areImmutableFieldsUnchanged(['gate2Status', 'gate2DecidedAt', 'gate2DecidedBy']) &&
+            (
+              (resource.data.gate1Status in ['passed', 'approved'] &&
+                request.resource.data.gate1Status == resource.data.gate1Status) ||
+              (!(resource.data.gate1Status in ['passed', 'approved']) &&
+                request.resource.data.gate1Status in ['draft', 'pending', 'review', 'needs_revision', 'rejected'])
+            )
           )
         );
       allow delete: if isChancellor();
     }
 
-    // 4. Permits (Executive / Police — Article II Chancellor Permit Gate)
+    // 4. Permits (Executive / Police — Article II Chancellor Permit Gate & Lifecycle)
     match /permits/{permitId} {
       allow read: if isCampusReader();
       allow create: if isCampusOperator() &&
@@ -525,35 +689,91 @@ service cloud.firestore {
         request.resource.data.status == 'pending' &&
         request.resource.data.decisionNote == '' &&
         request.resource.data.decidedBy == '' &&
-        request.resource.data.decidedAt == null;
-      allow update: if isChancellor() &&
-        isValidPermit(request.resource.data) &&
-        resource.data.status == 'pending' &&
-        request.resource.data.status in ['approved', 'denied'] &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'decisionNote', 'decidedBy', 'decidedAt'
-        ]) &&
-        isCallerEmail(request.resource.data.decidedBy) &&
-        request.resource.data.decidedAt is timestamp;
+        request.resource.data.decidedAt == null &&
+        (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null) &&
+        (!('executedAt' in request.resource.data) || request.resource.data.executedAt == null) &&
+        (!('executedBy' in request.resource.data) || request.resource.data.executedBy == null) &&
+        (!('revokedAt' in request.resource.data) || request.resource.data.revokedAt == null) &&
+        (!('revokedBy' in request.resource.data) || request.resource.data.revokedBy == null);
+      allow update: if isValidPermit(request.resource.data) &&
+        (
+          (
+            isChancellor() &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status == 'approved' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'decisionNote', 'decidedBy', 'decidedAt', 'expiresAt'
+            ]) &&
+            isCallerEmail(request.resource.data.decidedBy) &&
+            request.resource.data.decidedAt is timestamp &&
+            'expiresAt' in request.resource.data &&
+            request.resource.data.expiresAt is timestamp &&
+            request.time < request.resource.data.expiresAt &&
+            request.resource.data.expiresAt <= request.time + duration.value(30, 'd')
+          ) ||
+          (
+            isChancellor() &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status == 'denied' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'decisionNote', 'decidedBy', 'decidedAt', 'expiresAt'
+            ]) &&
+            isCallerEmail(request.resource.data.decidedBy) &&
+            request.resource.data.decidedAt is timestamp &&
+            (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null)
+          ) ||
+          (
+            isCampusOperator() &&
+            resource.data.status == 'approved' &&
+            request.resource.data.status == 'executed' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'executedAt', 'executedBy'
+            ]) &&
+            (!('expiresAt' in resource.data && resource.data.expiresAt is timestamp) ||
+              request.time < resource.data.expiresAt) &&
+            'executedAt' in request.resource.data &&
+            request.resource.data.executedAt is timestamp &&
+            'executedBy' in request.resource.data &&
+            isNonEmailString(request.resource.data.executedBy, 1, 120)
+          ) ||
+          (
+            isChancellor() &&
+            resource.data.status == 'approved' &&
+            request.resource.data.status == 'revoked' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'revokedAt', 'revokedBy'
+            ]) &&
+            'revokedAt' in request.resource.data &&
+            request.resource.data.revokedAt is timestamp &&
+            'revokedBy' in request.resource.data &&
+            isNonEmailString(request.resource.data.revokedBy, 1, 120)
+          )
+        );
       allow delete: if false;
     }
 
-    // 5. Conduct Logs (Courthouse — Article IX.2 Append-Only / Zero Tampering)
+    // 5. Conduct Logs (Courthouse — Article IX.2 Append-Only / Zero Tampering; Operators Only)
     match /conduct_logs/{logId} {
-      allow read: if isCampusReader();
+      allow read: if isCampusOperator();
       allow create: if isCampusOperator() &&
         isValidConductLog(request.resource.data);
       allow update: if false;
       allow delete: if false;
     }
 
-    // 6. Skills Registry (Town Hall)
+    // 6. Skills Registry (Town Hall — Court-Gated Revocation for Non-Chancellor Operators)
     match /skills_registry/{skillId} {
       allow read: if isCampusReader();
       allow create: if isCampusOperator() &&
-        isValidSkill(request.resource.data);
+        isValidSkill(request.resource.data) &&
+        (request.resource.data.status != 'revoked' || canRevokeSkill(request.resource.data));
       allow update: if isCampusOperator() &&
-        isValidSkill(request.resource.data);
+        isValidSkill(request.resource.data) &&
+        (
+          request.resource.data.status != 'revoked' ||
+          resource.data.status == 'revoked' ||
+          canRevokeSkill(request.resource.data)
+        );
       allow delete: if isChancellor();
     }
 
@@ -727,7 +947,95 @@ service cloud.firestore {
       allow delete: if isCampusOperator();
     }
 
-    // 17. Explicit Default Deny-All Fallback
+    // 17. Detainments (Executive Quarantine Ledger)
+    match /detainments/{detainmentId} {
+      allow read: if isCampusOperator();
+      allow create: if isCampusOperator() &&
+        isValidDetainment(request.resource.data) &&
+        request.resource.data.status == 'detained' &&
+        request.resource.data.courtTier == 'unassigned' &&
+        request.resource.data.caseId == '' &&
+        request.resource.data.releaseBasis == '' &&
+        request.resource.data.releasedAt == null &&
+        request.resource.data.releasedBy == '';
+      allow update: if isCampusOperator() &&
+        isValidDetainment(request.resource.data) &&
+        (
+          (
+            resource.data.status == 'detained' &&
+            request.resource.data.status == 'referred' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'courtTier', 'caseId'
+            ]) &&
+            request.resource.data.courtTier != 'unassigned' &&
+            isValidSlug(request.resource.data.caseId)
+          ) ||
+          (
+            isChancellor() &&
+            resource.data.status in ['detained', 'referred'] &&
+            request.resource.data.status == 'released' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'releaseBasis', 'releasedAt', 'releasedBy'
+            ]) &&
+            request.resource.data.releaseBasis in ['court_ruling', 'chancellor_override'] &&
+            request.resource.data.releasedAt is timestamp &&
+            isNonEmailString(request.resource.data.releasedBy, 1, 120)
+          ) ||
+          (
+            isUniversity() &&
+            resource.data.status in ['detained', 'referred'] &&
+            request.resource.data.status == 'released' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'releaseBasis', 'releasedAt', 'releasedBy'
+            ]) &&
+            request.resource.data.releaseBasis == 'court_ruling' &&
+            request.resource.data.releasedAt is timestamp &&
+            isNonEmailString(request.resource.data.releasedBy, 1, 120) &&
+            isValidSlug(resource.data.caseId) &&
+            exists(/databases/$(database)/documents/court_cases/$(resource.data.caseId)) &&
+            get(/databases/$(database)/documents/court_cases/$(resource.data.caseId)).data.status in ['ruled', 'closed']
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 18. Court Cases (Courthouse Docket)
+    match /court_cases/{caseId} {
+      allow read: if isCampusOperator();
+      allow create: if isCampusOperator() &&
+        isValidCourtCase(request.resource.data, caseId) &&
+        request.resource.data.status == 'filed' &&
+        request.resource.data.defenseBriefFiled == false &&
+        request.resource.data.ruling == '';
+      allow update: if isCampusOperator() &&
+        isValidCourtCase(request.resource.data, caseId) &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy']) &&
+        (
+          request.resource.data.status != 'ruled' ||
+          (
+            request.resource.data.ruling.size() > 0 &&
+            (
+              request.resource.data.courtTier != 'civil_criminal' ||
+              request.resource.data.defenseBriefFiled == true
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 19. Remediation Orders (Courthouse & R&D Recertification)
+    match /remediation_orders/{orderId} {
+      allow read: if isCampusOperator();
+      allow create: if isCampusOperator() &&
+        isValidRemediationOrder(request.resource.data) &&
+        request.resource.data.status == 'open';
+      allow update: if isCampusOperator() &&
+        isValidRemediationOrder(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy', 'caseId']);
+      allow delete: if false;
+    }
+
+    // 20. Explicit Default Deny-All Fallback
     match /{document=**} {
       allow read, write: if false;
     }
