@@ -1,4 +1,4 @@
-import { DEPARTMENT_ROSTERS } from '../../data/departmentRosters';
+import { ACTIVE_ONLINE_HALL_IDS, DEPARTMENT_ROSTERS } from '../../data/departmentRosters';
 
 interface OfflineRosterPanelProps {
   deptId: string;
@@ -10,9 +10,10 @@ interface OfflineRosterPanelProps {
 export function OfflineRosterPanel({
   deptId,
   heading,
-  isOnline = false,
+  isOnline,
   statusBadgeText,
 }: OfflineRosterPanelProps) {
+  const effectiveOnline = isOnline ?? ACTIVE_ONLINE_HALL_IDS.has(deptId);
   const slots = DEPARTMENT_ROSTERS[deptId];
   if (!slots?.length) return null;
 
@@ -29,18 +30,21 @@ export function OfflineRosterPanel({
     <div className="p-3 rounded-xl bg-[#fff8e7] border border-[#b08647] space-y-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-atlas font-bold text-sm text-[#3c230f]">
-          {heading || `⏸️ ${slots.length}-Agent Department Roster (Offline · Standby)`}
+          {heading ||
+            (effectiveOnline
+              ? `🟢 ${slots.length}-Agent Department Roster (Online · Active)`
+              : `⏸️ ${slots.length}-Agent Department Roster (Standby · Awaiting Onboarding)`)}
         </div>
         <span
           className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-            isOnline
+            effectiveOnline
               ? 'bg-emerald-900 border-emerald-400 text-emerald-100'
               : 'bg-slate-900 border-amber-400 text-amber-200'
           }`}
         >
-          {isOnline
-            ? statusBadgeText || '🟢 Online · Convention Prep'
-            : 'Paused Until Constitution Ratified'}
+          {effectiveOnline
+            ? statusBadgeText || '🟢 Online · Active'
+            : 'Standby · Awaiting Wave Onboarding'}
         </span>
       </div>
 
@@ -72,18 +76,12 @@ export function OfflineRosterPanel({
                     )}
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-                        isOnline
+                        effectiveOnline
                           ? 'bg-emerald-100 text-emerald-900'
-                          : slot.isRep
-                            ? 'bg-amber-100 text-amber-950'
-                            : 'bg-slate-200 text-slate-800'
+                          : 'bg-slate-200 text-slate-800'
                       }`}
                     >
-                      {isOnline
-                        ? '🟢 Online'
-                        : slot.isRep
-                          ? '🏛️ At Convention'
-                          : '⏸️ Paused'}
+                      {effectiveOnline ? '🟢 Online' : '⏸️ Standby'}
                     </span>
                   </div>
                 </div>

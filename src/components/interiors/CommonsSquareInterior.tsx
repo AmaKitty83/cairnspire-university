@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BUILDINGS, type BuildingDef } from '../../data/campusData';
-import { CONVENTION_BRIEFS, GOVERNMENT_BRANCH_IDS } from '../../data/departmentRosters';
+import { ACTIVE_ONLINE_HALL_IDS, CONVENTION_BRIEFS } from '../../data/departmentRosters';
 import { ASSETS } from '../../data/assetMeta';
 import type { CampusRole } from '../../firebase';
 import {
@@ -121,11 +121,10 @@ export function CommonsSquareInterior({
             const rec = departments[b.id];
             const brief = CONVENTION_BRIEFS[b.id];
             const repSrc = ASSETS[b.repSprite]?.src || '';
-            const isGovBranch = GOVERNMENT_BRANCH_IDS.has(b.id);
-            const effectiveOnline = constitutionActive || isGovBranch;
-            const status = rec?.status || (isGovBranch ? 'active' : 'recruiting');
+            const isHallOnline = ACTIVE_ONLINE_HALL_IDS.has(b.id);
+            const status = rec?.status || (isHallOnline ? 'active' : 'recruiting');
             const isOpen = expandedDept === b.id;
-            const badgeStyle = effectiveOnline
+            const badgeStyle = isHallOnline
               ? 'bg-emerald-100 text-emerald-900'
               : status === 'seated'
                 ? 'bg-amber-100 text-amber-950'
@@ -154,10 +153,10 @@ export function CommonsSquareInterior({
                       <span
                         className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0 ${badgeStyle}`}
                       >
-                        {constitutionActive
-                          ? 'Active'
-                          : isGovBranch
-                            ? '🟢 Online · Convention Prep'
+                        {isHallOnline
+                          ? '🟢 Online · Active'
+                          : constitutionActive
+                            ? '⏸️ Standby · Awaiting Wave'
                             : status === 'seated'
                               ? 'Seated · Standby'
                               : status}

@@ -347,7 +347,12 @@ export function InteriorModal({
                   </button>
                 )}
               </div>
-              <OfflineRosterPanel deptId="home-garden" heading="🌿 Home & Garden Personal Assistant (Offline · Standby)" />
+              <OfflineRosterPanel
+                deptId="home-garden"
+                heading="🌿 Home & Garden Personal Assistant — Pip (Online · Wave 1)"
+                isOnline={true}
+                statusBadgeText="🟢 Online · Wave 1"
+              />
             </div>
           )}
 

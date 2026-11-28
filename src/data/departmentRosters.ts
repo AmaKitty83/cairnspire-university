@@ -709,9 +709,22 @@ export const CONVENTION_BRIEFS: Record<string, ConventionBrief> = {
 
 export const GOVERNMENT_BRANCH_IDS = new Set(['town-hall', 'executive', 'courthouse']);
 
+export const STAGE2_WAVE1_ONLINE_IDS = new Set([
+  'home-garden',
+  'childrens-books',
+  'air',
+  'rd',
+]);
+
+export const ACTIVE_ONLINE_HALL_IDS = new Set([
+  ...GOVERNMENT_BRANCH_IDS,
+  'commons',
+  ...STAGE2_WAVE1_ONLINE_IDS,
+]);
+
 export function isDepartmentAuthorizedOnline(
   deptId: string,
-  constitutionActive: boolean
+  _constitutionActive = false
 ): boolean {
-  return constitutionActive || GOVERNMENT_BRANCH_IDS.has(deptId) || deptId === 'commons';
+  return ACTIVE_ONLINE_HALL_IDS.has(deptId);
 }

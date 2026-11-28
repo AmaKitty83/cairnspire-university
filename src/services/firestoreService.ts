@@ -15,7 +15,12 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, getSeedAllowlistEntries } from '../firebase';
-import { CONVENTION_BRIEFS, GOVERNMENT_BRANCH_IDS } from '../data/departmentRosters';
+import {
+  ACTIVE_ONLINE_HALL_IDS,
+  CONVENTION_BRIEFS,
+  GOVERNMENT_BRANCH_IDS,
+  STAGE2_WAVE1_ONLINE_IDS,
+} from '../data/departmentRosters';
 
 export type DepartmentStatus = 'recruiting' | 'seated' | 'active' | 'paused';
 export type Gate1Status =
@@ -754,9 +759,9 @@ export async function activateGovernmentBranchesForConvention(
 ): Promise<number> {
   const email = actorEmail.trim().toLowerCase();
   let activatedNow = 0;
+  const newlyActivated: string[] = [];
 
-  const stage1Ids = [...GOVERNMENT_BRANCH_IDS, 'commons'];
-  for (const deptId of stage1Ids) {
+  for (const deptId of ACTIVE_ONLINE_HALL_IDS) {
     const cur = existing[deptId];
     if (cur?.status !== 'active') {
       const brief = CONVENTION_BRIEFS[deptId];
@@ -764,8 +769,12 @@ export async function activateGovernmentBranchesForConvention(
         cur?.repName?.trim() || brief?.repDefaultName || (deptId === 'commons' ? 'Lark' : deptId);
       const notes =
         deptId === 'commons'
-          ? 'Stage 1 Online — Commons Square active as neutral Constitutional Convention assembly plaza & clerk (no vote).'
-          : 'Stage 1 Online — Government Branch active for Job Review & Constitutional Convention Prep (non-government departments remain Standby).';
+          ? 'Online — Commons Square active as neutral assembly plaza & clerk.'
+          : GOVERNMENT_BRANCH_IDS.has(deptId)
+            ? 'Online — Government Branch active under the ratified Campus Constitution (Articles I–XII).'
+            : STAGE2_WAVE1_ONLINE_IDS.has(deptId)
+              ? 'Stage 2 Wave 1 Online — Onboarded by Chancellor Amarette under Article XII (AIR RBAC & Campus Watch verified).'
+              : 'Online — Active department under the ratified Campus Constitution.';
       await setDoc(doc(db, 'campus_departments', deptId), {
         repName: cleanName.slice(0, 120),
         status: 'active' as DepartmentStatus,
@@ -774,6 +783,7 @@ export async function activateGovernmentBranchesForConvention(
         updatedBy: email,
       });
       activatedNow += 1;
+      newlyActivated.push(deptId);
     }
   }
 
@@ -781,10 +791,9 @@ export async function activateGovernmentBranchesForConvention(
     await appendConductLog({
       category: 'governance',
       severity: 'info',
-      departmentId: 'commons',
-      actor: email,
-      summary:
-        'Stage 1 Chancellor Authorization: Activated Town Hall (Legislative), Police Station (Executive), Courthouse (Judicial), and Commons Square (Lark · Neutral Host & Convention Clerk) for Constitutional Convention Prep. Non-government departments remain Standby.',
+      departmentId: 'air',
+      actor: toSafeActorDisplayName(email),
+      summary: `Article XII Staged Onboarding: Activated ${newlyActivated.join(', ')} under the ratified Campus Constitution (AIR RBAC & Campus Watch verified). Remaining non-onboarded departments stay on Standby.`,
       remediationOrder: '',
     });
   }
