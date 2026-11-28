@@ -186,7 +186,7 @@ export function getRatifiedConstitutionArticleCount(proposals: GovernanceProposa
     const gate1Ok = p.gate1Status === 'passed' || p.gate1Status === 'approved';
     const gate2Ok = p.gate2Status === 'ratified';
     if (!gate1Ok || !gate2Ok) continue;
-    const match = p.articleRef.trim().match(/^Constitution\s+Article\s+([IVX]+)\b/i);
+    const match = p.articleRef.trim().match(/^Constitution\s+(?:Article\s+)?([IVX]+)\b/i);
     if (match) ratifiedArticles.add(match[1].toUpperCase());
   }
   return ratifiedArticles.size;
