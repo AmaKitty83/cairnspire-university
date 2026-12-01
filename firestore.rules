@@ -104,22 +104,26 @@ rules_version = '2';
 //      - updatedBy: string (required, 1..254 chars, matches caller email)
 //
 // 8. Collection: home_and_garden/{document=**}
-//    Access: Chancellor, University, and Family have full CRUD; Guest has read-only access; Unauthenticated denied.
+//    Access: Chancellor, University, and Family have full CRUD; Guest has read-only access;
+//            GrokBot (`isGrokBot`, pinned UID + grokbot@cairnspire.local) has read, create, and update (NO delete);
+//            Unauthenticated denied.
 //    Covers family hub documents (chores, grocery, meals, recipes, pantry, announcements, goals, gifts, links, calendar, chats, messages).
 //    Validated for key-count bounds (1..50) and timestamp/field hygiene on create & update.
 //
 // 9. Collection: home_and_garden_parents/{document=**}
-//    Access: Chancellor and University only (hard-denied for Family, Guest, & unauthenticated).
+//    Access: Chancellor and University only (hard-denied for Family, Guest, GrokBot, & unauthenticated).
 //    Covers: gift_bought, kid_pins, gabe_grades.
 //    Validated for key-count bounds (1..50) and timestamp/field hygiene on create & update.
 //
 // 10. Collection: private_health_owner/{document=**}
-//     Access: Chancellor ONLY (amarette83@gmail.com; hard-denied for University, Family, Guest, & unauthenticated).
+//     Access: Chancellor ONLY (amarette83@gmail.com; hard-denied for University, Family, Guest, GrokBot, & unauthenticated).
 //     Covers: amarette_medical, health_fitness_days, health_fitness_content, showed_up_log.
 //     Validated for key-count bounds (1..50) and timestamp/field hygiene on create & update.
 //
 // 11. Collections: private_health/{document=**}, private_finance/{document=**}, private_stocks/{document=**}
-//     Access: Chancellor and University only (hard-denied for Guest, Family, & unauthenticated).
+//     Access: Chancellor and University only (hard-denied for Guest, Family, GrokBot, & unauthenticated),
+//             EXCEPT GrokBot (`isGrokBot`) has scoped read, create, and update (NO delete) on the exact
+//             document `private_stocks/stocks_workspace` only.
 //     private_health covers family_medical card objects and family_medical_cards/images/{person} compressed JPEG data URLs.
 //     Validated for key-count bounds (1..50) and timestamp/field hygiene on create & update.
 //
@@ -154,7 +158,8 @@ rules_version = '2';
 //
 // 15. Collection: campus_books/{document=**}
 //     Access: Chancellor, University, and Guest read-only (`isCampusReader`);
-//             Chancellor and University (`isCampusOperator`) only for create, update, and delete.
+//             Chancellor and University (`isCampusOperator`) only for create, update, and delete;
+//             GrokBot (`isGrokBot`) has read, create, and update (NO delete).
 //     Covers Children's Books: The Bramblewood Friends & Sparrow & Sprocket Printables.
 //     Validated via isValidVaultDocument with UID and immutable createdAt protections.
 //
@@ -296,6 +301,14 @@ service cloud.firestore {
       return isChancellor() ? 'Amarette' :
         (isAuthenticated() && exists(roleDocPath()) && ('displayName' in get(roleDocPath()).data)
           ? get(roleDocPath()).data.displayName : '');
+    }
+
+    // Chancellor-approved scoped bot role (Email/Password Auth with email_verified == false;
+    // intentionally pinned to UID + email and isolated from isAuthenticated() and all campus/sanctuary roles)
+    function isGrokBot() {
+      return request.auth != null &&
+        request.auth.uid == 'ulyT8nNL4Rctk4vmSuvq7nTbfX22' &&
+        request.auth.token.email == 'grokbot@cairnspire.local';
     }
 
     // ===============================================================
@@ -787,13 +800,13 @@ service cloud.firestore {
       allow delete: if isChancellor();
     }
 
-    // 8. Home and Garden Sanctuary (Read-only for Guest/Mom; Full CRUD for Chancellor, University, & Family; Hard-denied for Unauthenticated)
+    // 8. Home and Garden Sanctuary (Read-only for Guest/Mom; Read/Create/Update for GrokBot [no delete]; Full CRUD for Chancellor, University, & Family; Hard-denied for Unauthenticated)
     match /home_and_garden/{document=**} {
-      allow read: if isSanctuaryMember() || isGuest();
-      allow create: if isSanctuaryMember() &&
+      allow read: if isSanctuaryMember() || isGuest() || isGrokBot();
+      allow create: if (isSanctuaryMember() || isGrokBot()) &&
         isValidVaultDocument(request.resource.data) &&
         uidUnchanged();
-      allow update: if isSanctuaryMember() &&
+      allow update: if (isSanctuaryMember() || isGrokBot()) &&
         isValidVaultDocument(request.resource.data) &&
         uidNotModified() &&
         immutableCreatedAtIfPresent();
@@ -866,6 +879,19 @@ service cloud.firestore {
       allow delete: if isCampusOperator();
     }
 
+    // Scoped GrokBot access: ONLY the exact document /private_stocks/stocks_workspace (read/create/update; NO delete)
+    match /private_stocks/stocks_workspace {
+      allow read: if isGrokBot();
+      allow create: if isGrokBot() &&
+        isValidVaultDocument(request.resource.data) &&
+        uidUnchanged();
+      allow update: if isGrokBot() &&
+        isValidVaultDocument(request.resource.data) &&
+        uidNotModified() &&
+        immutableCreatedAtIfPresent();
+      allow delete: if false;
+    }
+
     // 12. Retired Public Gift Collections (Locked to Chancellor & University ONLY; bare /gifts disabled)
     match /public_gifts/family_wishlist {
       allow read, write: if isCampusOperator();
@@ -921,13 +947,13 @@ service cloud.firestore {
         resource.data.forPerson != callerPersonName();
     }
 
-    // 15. Campus Books (Children's Books: The Bramblewood Friends & Sparrow & Sprocket Printables)
+    // 15. Campus Books (Children's Books: The Bramblewood Friends & Sparrow & Sprocket Printables; GrokBot read/create/update only, no delete)
     match /campus_books/{document=**} {
-      allow read: if isCampusReader();
-      allow create: if isCampusOperator() &&
+      allow read: if isCampusReader() || isGrokBot();
+      allow create: if (isCampusOperator() || isGrokBot()) &&
         isValidVaultDocument(request.resource.data) &&
         uidUnchanged();
-      allow update: if isCampusOperator() &&
+      allow update: if (isCampusOperator() || isGrokBot()) &&
         isValidVaultDocument(request.resource.data) &&
         uidNotModified() &&
         immutableCreatedAtIfPresent();
