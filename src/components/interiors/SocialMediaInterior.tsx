@@ -45,11 +45,13 @@ export function SocialMediaInterior({ role, userEmail }: SocialMediaInteriorProp
       <div className="p-3 rounded-xl bg-[#fff8e7] border border-[#b08647] flex flex-wrap items-center justify-between gap-2">
         <div className="text-[#54371b]">
           <strong>Social Media Company (AI Personas):</strong> Autonomous AI-created and managed
-          personas studio. All autonomous posting &amp; engagement remains <strong>paused</strong> pending
-          Campus Constitution boundaries.
+          personas studio. Use the <strong>Direct Line to Department Head</strong> box above (set to{' '}
+          <strong>🖥️ Local RTX 5090</strong> by default) to share adult-themed or standard persona
+          concepts directly with your local <code>oracle</code> models &amp; ComfyUI. All public
+          posting remains <strong>locked behind a Chancellor ! Permit</strong> (Article II).
         </div>
-        <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-amber-400 text-amber-200 text-[10px] font-bold">
-          ⏸️ 6-Agent Agency Offline
+        <span className="px-2 py-0.5 rounded-full bg-emerald-900 border border-emerald-400 text-emerald-100 text-[10px] font-bold">
+          🖥️ Local RTX 5090 Ready
         </span>
       </div>
 

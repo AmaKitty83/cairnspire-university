@@ -519,6 +519,33 @@ export const DEPARTMENT_ROSTERS: Record<string, DepartmentAgentSlot[]> = {
       mandate: 'Builds and tests prototype web tools, utility scripts, and home/business automations inside sandbox before any live rollout.',
     },
   ],
+  'game-center': [
+    {
+      id: 'gc-director',
+      roleTitle: 'Arcade Director (Dept. Head)',
+      defaultName: 'Kip',
+      isRep: true,
+      mandate: 'Leads the Game Center hall, coordinates family game nights and created-game projects, and enforces the strict Family vs. Parents-Only game vault boundary.',
+    },
+    {
+      id: 'gc-designer',
+      roleTitle: 'Game Designer & Prototyping Lead',
+      defaultName: 'Juno',
+      mandate: 'Tracks games created by Amarette and the family, organizing playtest notes, mechanics, and build milestones.',
+    },
+    {
+      id: 'gc-host',
+      roleTitle: 'Family Game Night Host',
+      defaultName: 'Toby',
+      mandate: 'Manages the shared Family Games library, house rules, session logs, and tonight-game picks for all ages.',
+    },
+    {
+      id: 'gc-archivist',
+      roleTitle: 'Strategy, Guides & Lore Archivist',
+      defaultName: 'Milo',
+      mandate: 'Curates helpful builds, tips, mods, and quest notes so Amarette and the family get the most out of every game.',
+    },
+  ],
 };
 
 // All 13 Voting Department Representative Briefs for the Constitutional Convention (IN vs. OUT).
@@ -714,6 +741,7 @@ export const STAGE2_WAVE1_ONLINE_IDS = new Set([
   'childrens-books',
   'air',
   'rd',
+  'game-center',
 ]);
 
 export const ACTIVE_ONLINE_HALL_IDS = new Set([

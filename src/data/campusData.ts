@@ -14,7 +14,7 @@ export interface BuildingDef {
   repSprite: string;
   motif: string;
   zones: string[];
-  special: 'commons' | 'town-hall' | 'executive' | 'courthouse' | 'stocks' | 'air' | 'health' | 'childrens-books' | 'home-garden' | 'default';
+  special: 'commons' | 'town-hall' | 'executive' | 'courthouse' | 'stocks' | 'air' | 'health' | 'childrens-books' | 'home-garden' | 'game-center' | 'default';
   greenBanner?: boolean;
 }
 
@@ -323,6 +323,31 @@ export const BUILDINGS: BuildingDef[] = [
       'Sky-lit Sandbox Innovation & Full Software Maker Workshop prototyping new Agent Skills, local RTX 5090 AI/ComfyUI workflows, and web apps, scripts & home/business automations strictly in isolation — graduating only through Town Hall Skills Review + Gate 1 Audit.',
     zones: ['Skill Incubator & Gate 1 Graduation', 'Local Model & ComfyUI Benchmarking', 'App, Script & Automation Maker Bench'],
     special: 'default',
+  },
+  {
+    id: 'game-center',
+    name: 'Game Center',
+    label: 'GAME CENTER',
+    district: 'Family & Creative Recreation',
+    x: 295,
+    y: 802,
+    rx: 88,
+    ry: 66,
+    lx: 295,
+    ly: 874,
+    phase: 'v9.3 Family & Creator Game Hall',
+    headRole: 'Arcade Director (Game Center Dept. Head)',
+    repSprite: 'sprite-halfling',
+    motif:
+      'Cozy timber-and-stained-glass Game Hall accessible to all family members for tracking games we created, family game nights, and tips/guides — with a Firestore-locked Parents-Only Vault for Amarette & Ray.',
+    zones: [
+      'Family & Shared Games Library',
+      'Games We Created Studio',
+      'Family Game Night Log',
+      'Parents-Only Game Vault (Amarette & Ray)',
+    ],
+    special: 'game-center',
+    greenBanner: true,
   },
 ];
 

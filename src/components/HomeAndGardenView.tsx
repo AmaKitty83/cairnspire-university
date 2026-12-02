@@ -95,6 +95,8 @@ import { FamilyMealsTab } from './family/FamilyMealsTab';
 import { FamilyQuestsTab } from './family/FamilyQuestsTab';
 import { FamilySchoolTab } from './family/FamilySchoolTab';
 import { HomeGardenMap } from './family/HomeGardenMap';
+import { GameCenterInterior } from './interiors/GameCenterInterior';
+import { DepartmentHeadInbox } from './interiors/DepartmentHeadInbox';
 import { PersonIcon, speakText } from './family/PersonBadge';
 
 interface HomeAndGardenViewProps {
@@ -116,13 +118,15 @@ type NavPageId =
   | 'links'
   | 'info'
   | 'school'
-  | 'quests';
+  | 'quests'
+  | 'games';
 
 const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: string }>> = {
   little: [
     { id: 'home', icon: '🏠', label: 'Home' },
     { id: 'chores', icon: '🧹', label: 'Jobs' },
     { id: 'school', icon: '🏫', label: 'School' },
+    { id: 'games', icon: '🎮', label: 'Games' },
     { id: 'gifts', icon: '🎁', label: 'Wish' },
     { id: 'links', icon: '🌟', label: 'Fun' },
     { id: 'meals', icon: '🍳', label: 'Food' },
@@ -131,6 +135,7 @@ const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: 
   teen: [
     { id: 'home', icon: '🏠', label: 'Home' },
     { id: 'school', icon: '🏫', label: 'School' },
+    { id: 'games', icon: '🎮', label: 'Games' },
     { id: 'goals', icon: '🎯', label: 'Goals' },
     { id: 'chores', icon: '🧹', label: 'Chores' },
     { id: 'grocery', icon: '🛒', label: 'Grocery' },
@@ -141,6 +146,7 @@ const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: 
   ],
   gabe: [
     { id: 'home', icon: '🏠', label: 'Home' },
+    { id: 'games', icon: '🎮', label: 'Games' },
     { id: 'goals', icon: '🎯', label: 'Goals' },
     { id: 'chores', icon: '🧹', label: 'Chores' },
     { id: 'meals', icon: '🍽️', label: 'Meals' },
@@ -158,6 +164,7 @@ const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: 
     { id: 'grocery', icon: '🛒', label: 'Grocery' },
     { id: 'goals', icon: '🎯', label: 'Goals' },
     { id: 'gifts', icon: '🎁', label: 'Gifts' },
+    { id: 'games', icon: '🎮', label: 'Games' },
     { id: 'chat', icon: '💬', label: 'Chat' },
     { id: 'links', icon: '🔗', label: 'Links' },
     { id: 'info', icon: '📌', label: 'Info' },
@@ -1399,7 +1406,30 @@ export function HomeAndGardenView({
 
             {activeTab === 'links' && <FamilyLinksTab groups={linkGroups} />}
 
-            {activeTab === 'info' && <FamilyInfoTab data={announcementsData} />}
+            {activeTab === 'info' && (
+              <div className="space-y-4">
+                {isParentAuth && !viewAs && (
+                  <DepartmentHeadInbox
+                    deptId="home-garden"
+                    deptName="Home and Garden"
+                    headDisplayName="Pip"
+                    headRoleTitle="Personal Assistant (Family Hub)"
+                    role={role}
+                    userEmail={actorEmail}
+                  />
+                )}
+                <FamilyInfoTab data={announcementsData} />
+              </div>
+            )}
+
+            {activeTab === 'games' && (
+              <GameCenterInterior
+                role={role}
+                userEmail={actorEmail}
+                allowParentsVault={activePerson.mode === 'parent' && !viewAs}
+                actorName={activePerson.name}
+              />
+            )}
 
             {activeTab === 'school' && (
               <FamilySchoolTab

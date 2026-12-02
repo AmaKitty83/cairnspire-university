@@ -100,6 +100,7 @@ const COTTAGE_SPOTS: CottageHotspot[] = [
 ];
 
 const EXTRA_DOCK_ITEMS: Array<{ tabId: string; icon: string; label: string; kidLabel?: string }> = [
+  { tabId: 'games', icon: '🎮', label: 'Game Center', kidLabel: 'Game Center' },
   { tabId: 'grocery', icon: '🛒', label: 'Walmart Grocery' },
   { tabId: 'links', icon: '🌟', label: 'Helpful Links', kidLabel: 'Fun & Games' },
   { tabId: 'info', icon: '📌', label: 'Household Info' },

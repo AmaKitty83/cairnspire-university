@@ -492,6 +492,18 @@ export function CampusMap({
               preserveAspectRatio="none"
             />
 
+            {/* Game Center Building Overlay (Southwest Meadow beside Home & Garden) */}
+            {ASSETS['game-center']?.src && (
+              <image
+                href={ASSETS['game-center'].src}
+                x="213"
+                y="716"
+                width="164"
+                height="164"
+                pointerEvents="none"
+              />
+            )}
+
             <g transform="translate(201, 250) skewY(-19.5)" pointerEvents="none">
               <rect x="0" y="0" width="174" height="15" rx="1.5" fill="#07131c" opacity="0.88" />
               <g clipPath="url(#stocksLedClip)">

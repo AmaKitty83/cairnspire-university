@@ -28,6 +28,8 @@ import { FinanceInterior } from './interiors/FinanceInterior';
 import { CommunicationsInterior } from './interiors/CommunicationsInterior';
 import { SocialMediaInterior } from './interiors/SocialMediaInterior';
 import { RdWorkshopInterior } from './interiors/RdWorkshopInterior';
+import { GameCenterInterior } from './interiors/GameCenterInterior';
+import { DepartmentHeadInbox } from './interiors/DepartmentHeadInbox';
 import { OfflineRosterPanel } from './interiors/OfflineRosterPanel';
 
 interface InteriorModalProps {
@@ -60,6 +62,7 @@ const DEEP_V2_IDS = new Set([
   'communications',
   'social-media',
   'rd',
+  'game-center',
 ]);
 
 export function InteriorModal({
@@ -254,6 +257,19 @@ export function InteriorModal({
             </div>
           )}
 
+          {/* Direct Line to Department Head (Every Department / Building) */}
+          {building.id !== 'commons' && (
+            <DepartmentHeadInbox
+              deptId={building.id}
+              deptName={building.name}
+              headDisplayName={currentRec?.repName}
+              headRoleTitle={building.headRole}
+              role={role}
+              userEmail={userEmail}
+              defaultExpanded={building.id === 'social-media'}
+            />
+          )}
+
           {/* Live v2 Deep Interiors */}
           {building.special === 'town-hall' && (
             <TownHallInterior
@@ -322,6 +338,10 @@ export function InteriorModal({
 
           {building.id === 'rd' && (
             <RdWorkshopInterior role={role} userEmail={userEmail} />
+          )}
+
+          {building.special === 'game-center' && (
+            <GameCenterInterior role={role} userEmail={userEmail} />
           )}
 
           {building.special === 'home-garden' && (

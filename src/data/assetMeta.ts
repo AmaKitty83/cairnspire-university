@@ -119,5 +119,13 @@ export const ASSETS: Record<string, AssetEntry> = {
   },
   "crop-rd": {
     "src": "/assets/crops/crop-rd.webp"
+  },
+  "game-center": {
+    "src": "/assets/game-center-cutout.png",
+    "w": 380,
+    "h": 380
+  },
+  "crop-game-center": {
+    "src": "/assets/crops/crop-game-center.jpg"
   }
 };
