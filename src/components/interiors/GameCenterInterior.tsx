@@ -25,9 +25,10 @@ interface GameCenterInteriorProps {
   /** When opened inside Family Hub, pass activePerson.mode === 'parent' so kids never see the Parents-Only tab even when parents preview Kid View. */
   allowParentsVault?: boolean;
   actorName?: string;
+  requestedTab?: { tab: GameTab; nonce: number } | null;
 }
 
-type GameTab = 'creations' | 'family' | 'sessions' | 'parents';
+export type GameTab = 'creations' | 'family' | 'sessions' | 'parents';
 
 const STATUS_COLORS: Record<string, string> = {
   Idea: 'bg-amber-100 text-amber-900 border-amber-300',
@@ -65,6 +66,7 @@ export function GameCenterInterior({
   userEmail,
   allowParentsVault,
   actorName,
+  requestedTab,
 }: GameCenterInteriorProps) {
   const isParentOperator = role === 'chancellor' || role === 'university';
   const showParentsTab =
@@ -119,6 +121,12 @@ export function GameCenterInterior({
   const [tUnits, setTUnits] = useState('');
   const [tOrder, setTOrder] = useState('');
   const [tNotes, setTNotes] = useState('');
+
+  useEffect(() => {
+    if (!requestedTab) return;
+    if (requestedTab.tab === 'parents' && !showParentsTab) return;
+    setTab(requestedTab.tab);
+  }, [requestedTab, showParentsTab]);
 
   useEffect(() => {
     return subscribeGameCenterShared(setShared, (e) => setSyncErr(e.message));

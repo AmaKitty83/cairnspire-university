@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BuildingDef } from '../data/campusData';
 import { ASSETS } from '../data/assetMeta';
 import { isDepartmentAuthorizedOnline } from '../data/departmentRosters';
@@ -26,9 +26,9 @@ import { GeologyInterior } from './interiors/GeologyInterior';
 import { StocksInterior } from './interiors/StocksInterior';
 import { FinanceInterior } from './interiors/FinanceInterior';
 import { CommunicationsInterior } from './interiors/CommunicationsInterior';
-import { SocialMediaInterior } from './interiors/SocialMediaInterior';
+import { SocialMediaInterior, type SocialTab } from './interiors/SocialMediaInterior';
 import { RdWorkshopInterior } from './interiors/RdWorkshopInterior';
-import { GameCenterInterior } from './interiors/GameCenterInterior';
+import { GameCenterInterior, type GameTab } from './interiors/GameCenterInterior';
 import { DepartmentHeadInbox } from './interiors/DepartmentHeadInbox';
 import { OfflineRosterPanel } from './interiors/OfflineRosterPanel';
 
@@ -86,6 +86,9 @@ export function InteriorModal({
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [gcTabReq, setGcTabReq] = useState<{ tab: GameTab; nonce: number } | null>(null);
+  const [smTabReq, setSmTabReq] = useState<{ tab: SocialTab; nonce: number } | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
 
   const currentRec = building ? departments[building.id] : undefined;
 
@@ -153,7 +156,7 @@ export function InteriorModal({
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-4 text-sm text-[#352110]">
+        <div ref={bodyScrollRef} className="p-4 overflow-y-auto space-y-4 text-sm text-[#352110]">
           {role === 'guest' && (
             <div className="px-3 py-2 rounded-xl bg-[#eef4f8] border border-[#8fb2c9] text-xs text-[#224459] flex items-center justify-between gap-2">
               <span>
@@ -333,7 +336,7 @@ export function InteriorModal({
           )}
 
           {building.id === 'social-media' && (
-            <SocialMediaInterior role={role} userEmail={userEmail} />
+            <SocialMediaInterior role={role} userEmail={userEmail} requestedTab={smTabReq} />
           )}
 
           {building.id === 'rd' && (
@@ -341,7 +344,7 @@ export function InteriorModal({
           )}
 
           {building.special === 'game-center' && (
-            <GameCenterInterior role={role} userEmail={userEmail} />
+            <GameCenterInterior role={role} userEmail={userEmail} requestedTab={gcTabReq} />
           )}
 
           {building.special === 'home-garden' && (
@@ -382,14 +385,63 @@ export function InteriorModal({
               Department Zones &amp; Specialist Slots
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {building.zones.map((z) => (
-                <div
-                  key={z}
-                  className="px-3 py-2 rounded-lg bg-white/65 border border-[#b89259] text-xs font-medium text-[#3b2410]"
-                >
-                  ✦ {z}
-                </div>
-              ))}
+              {building.zones.map((z) => {
+                const zl = z.toLowerCase();
+                let onZoneClick: (() => void) | null = null;
+                if (building.special === 'game-center') {
+                  const target: GameTab = zl.includes('parent')
+                    ? 'parents'
+                    : zl.includes('created')
+                      ? 'creations'
+                      : zl.includes('log')
+                        ? 'sessions'
+                        : 'family';
+                  if (target !== 'parents' || canWrite) {
+                    onZoneClick = () => {
+                      setGcTabReq({ tab: target, nonce: Date.now() });
+                      bodyScrollRef.current?.scrollTo({ top: 180, behavior: 'smooth' });
+                    };
+                  }
+                } else if (building.id === 'social-media') {
+                  const target: SocialTab = zl.includes('persona')
+                    ? 'personas'
+                    : zl.includes('calendar') || zl.includes('draft')
+                      ? 'calendar'
+                      : 'agency';
+                  onZoneClick = () => {
+                    setSmTabReq({ tab: target, nonce: Date.now() });
+                    bodyScrollRef.current?.scrollTo({ top: 180, behavior: 'smooth' });
+                  };
+                } else if (building.special === 'home-garden' && (canWrite || role === 'guest')) {
+                  onZoneClick = () => {
+                    onClose();
+                    onOpenFamilyPreview();
+                  };
+                }
+
+                if (onZoneClick) {
+                  return (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={onZoneClick}
+                      className="px-3 py-2 rounded-lg bg-white hover:bg-[#fff8e7] border border-[#a87e45] hover:border-[#6b4423] text-xs font-semibold text-[#3b2410] flex items-center justify-between gap-2 text-left cursor-pointer shadow-xs transition"
+                    >
+                      <span>✦ {z}</span>
+                      <span className="text-[10px] font-bold text-[#7c5021] shrink-0">Open ↑</span>
+                    </button>
+                  );
+                }
+
+                return (
+                  <div
+                    key={z}
+                    className="px-3 py-1.5 rounded-lg bg-[#f4e7cc]/60 border border-dashed border-[#c9ab77] text-[11px] font-medium text-[#6b4b28]"
+                  >
+                    ✦ {z}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

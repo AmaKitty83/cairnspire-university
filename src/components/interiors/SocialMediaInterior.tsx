@@ -11,14 +11,17 @@ import {
 } from '../../services/departmentWorkspacesService';
 import { OfflineRosterPanel } from './OfflineRosterPanel';
 
+export type SocialTab = 'personas' | 'calendar' | 'docs' | 'agency';
+
 interface SocialMediaInteriorProps {
   role: CampusRole;
   userEmail: string;
+  requestedTab?: { tab: SocialTab; nonce: number } | null;
 }
 
-export function SocialMediaInterior({ role, userEmail }: SocialMediaInteriorProps) {
+export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMediaInteriorProps) {
   const canEdit = role === 'chancellor' || role === 'university';
-  const [tab, setTab] = useState<'personas' | 'calendar' | 'docs' | 'agency'>('personas');
+  const [tab, setTab] = useState<SocialTab>('personas');
   const [data, setData] = useState<SocialMediaWorkspaceDoc>(INITIAL_SOCIAL_DOC);
   const [syncErr, setSyncErr] = useState<string | null>(null);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; title: string } | null>(null);
@@ -34,6 +37,10 @@ export function SocialMediaInterior({ role, userEmail }: SocialMediaInteriorProp
   const [dPlat, setDPlat] = useState('');
   const [dCap, setDCap] = useState('');
   const [dPrompt, setDPrompt] = useState('');
+
+  useEffect(() => {
+    if (requestedTab) setTab(requestedTab.tab);
+  }, [requestedTab]);
 
   useEffect(() => {
     return subscribeSocialMediaWorkspace(setData, (e) => setSyncErr(e.message));
