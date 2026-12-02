@@ -332,6 +332,11 @@ export interface SocialPersonaItem {
   voiceTone: string;
   pillars: string;
   status: 'Draft Concept' | 'Awaiting Constitution' | 'Approved';
+  handle?: string;
+  avatarUrl?: string;
+  bioText?: string;
+  fanEncounterHooks?: string;
+  fullDossier?: string;
 }
 
 export interface ContentDraftItem {
@@ -341,16 +346,28 @@ export interface ContentDraftItem {
   caption: string;
   visualPrompt: string;
   status: 'Idea' | 'Draft Ready' | 'Permit Needed' | 'Posted';
+  imageUrl?: string;
+  reelScript?: string;
+}
+
+export interface SocialDocItem {
+  id: string;
+  title: string;
+  category: string;
+  updatedDate: string;
+  body: string;
 }
 
 export interface SocialMediaWorkspaceDoc {
   personas: SocialPersonaItem[];
   contentDrafts: ContentDraftItem[];
+  documents?: SocialDocItem[];
 }
 
 export const INITIAL_SOCIAL_DOC: SocialMediaWorkspaceDoc = {
   personas: [],
   contentDrafts: [],
+  documents: [],
 };
 
 export function subscribeSocialMediaWorkspace(
@@ -365,6 +382,7 @@ export function subscribeSocialMediaWorkspace(
       cb({
         personas: Array.isArray(d.personas) ? d.personas : [],
         contentDrafts: Array.isArray(d.contentDrafts) ? d.contentDrafts : [],
+        documents: Array.isArray(d.documents) ? d.documents : [],
       });
     },
     (err) => onError?.(err)
@@ -377,6 +395,7 @@ export async function saveSocialMediaWorkspace(
 ): Promise<void> {
   await setDoc(doc(db, 'campus_workspaces', 'social_media_data'), {
     ...data,
+    documents: data.documents || [],
     updatedAt: serverTimestamp(),
     updatedBy: cleanActor(actorEmail),
   });
