@@ -28,10 +28,35 @@ export interface DepartmentDirective {
   delegatedTasks: DelegatedSubTask[];
 }
 
+export interface DeptChatMessage {
+  id: string;
+  sender: 'chancellor' | 'head' | 'system';
+  senderName: string;
+  senderRole?: string;
+  text: string;
+  createdAtIso: string;
+  routing?: DirectiveRouting;
+  status?: 'pending' | 'replied' | 'delegated' | 'needs_antigravity';
+}
+
+export interface DeptHuddleEntry {
+  id: string;
+  topic: string;
+  createdAtIso: string;
+  speakerName: string;
+  speakerRole: string;
+  targetName?: string;
+  message: string;
+  actionTaken?: string;
+  status?: 'discussing' | 'delegated' | 'completed' | 'needs_permit';
+}
+
 export interface DeptInboxDoc {
   deptId: string;
   defaultRouting: DirectiveRouting;
   directives: DepartmentDirective[];
+  chatMessages: DeptChatMessage[];
+  huddleLogs: DeptHuddleEntry[];
 }
 
 function cleanActor(actorEmail: string): string {
@@ -54,6 +79,8 @@ export function subscribeDeptInbox(
     deptId,
     defaultRouting: getDefaultRoutingForDept(deptId),
     directives: [],
+    chatMessages: [],
+    huddleLogs: [],
   };
   return onSnapshot(
     doc(db, 'campus_workspaces', `dept_inbox_${deptId}`),
@@ -64,6 +91,8 @@ export function subscribeDeptInbox(
         deptId,
         defaultRouting: d.defaultRouting || getDefaultRoutingForDept(deptId),
         directives: Array.isArray(d.directives) ? d.directives : [],
+        chatMessages: Array.isArray(d.chatMessages) ? d.chatMessages : [],
+        huddleLogs: Array.isArray(d.huddleLogs) ? d.huddleLogs : [],
       });
     },
     (err) => onError?.(err)
@@ -78,7 +107,9 @@ export async function saveDeptInbox(
   await setDoc(doc(db, 'campus_workspaces', `dept_inbox_${deptId}`), {
     deptId,
     defaultRouting: data.defaultRouting,
-    directives: data.directives,
+    directives: data.directives || [],
+    chatMessages: data.chatMessages || [],
+    huddleLogs: data.huddleLogs || [],
     updatedAt: serverTimestamp(),
     updatedBy: cleanActor(actorEmail),
   });
