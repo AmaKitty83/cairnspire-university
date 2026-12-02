@@ -26,6 +26,7 @@ export interface TrackedGameItem {
   tipsAndGoals: string;
   notes: string;
   playedBy: string;
+  url?: string;
 }
 
 export interface GameSessionEntry {
@@ -36,6 +37,26 @@ export interface GameSessionEntry {
   highlight: string;
 }
 
+export type Bd2Mode =
+  | 'Mirror Wars (Attack)'
+  | 'Mirror Wars (Defense)'
+  | 'Coliseum / PvP'
+  | 'Fiend Hunter / Boss'
+  | 'Guild Raid'
+  | 'New Content / Story'
+  | 'Last Night';
+
+export interface Bd2TeamComp {
+  id: string;
+  name: string;
+  mode: Bd2Mode;
+  damageType: 'Magic' | 'Physical' | 'Hybrid / Utility';
+  units: string[];
+  turnOrderAndSp: string;
+  strategyNotes: string;
+  referenceUrl?: string;
+}
+
 export interface GameCenterSharedDoc {
   creations: CreatedGameItem[];
   familyGames: TrackedGameItem[];
@@ -44,6 +65,7 @@ export interface GameCenterSharedDoc {
 
 export interface GameCenterParentsDoc {
   parentGames: TrackedGameItem[];
+  bd2Teams: Bd2TeamComp[];
 }
 
 export const INITIAL_GAME_CENTER_SHARED: GameCenterSharedDoc = {
@@ -54,6 +76,7 @@ export const INITIAL_GAME_CENTER_SHARED: GameCenterSharedDoc = {
 
 export const INITIAL_GAME_CENTER_PARENTS: GameCenterParentsDoc = {
   parentGames: [],
+  bd2Teams: [],
 };
 
 function cleanActor(actorEmail: string): string {
@@ -105,6 +128,7 @@ export function subscribeGameCenterParents(
       const d = snap.data() as Partial<GameCenterParentsDoc>;
       cb({
         parentGames: Array.isArray(d.parentGames) ? d.parentGames : [],
+        bd2Teams: Array.isArray(d.bd2Teams) ? d.bd2Teams : [],
       });
     },
     (err) => onError?.(err)
@@ -117,6 +141,7 @@ export async function saveGameCenterParents(
 ): Promise<void> {
   await setDoc(doc(db, 'home_and_garden_parents', 'game_center_parents'), {
     parentGames: data.parentGames,
+    bd2Teams: data.bd2Teams,
     updatedAt: serverTimestamp(),
     updatedBy: cleanActor(actorEmail),
   });
