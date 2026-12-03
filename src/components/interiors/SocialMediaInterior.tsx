@@ -24,7 +24,7 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
   const [tab, setTab] = useState<SocialTab>('personas');
   const [data, setData] = useState<SocialMediaWorkspaceDoc>(INITIAL_SOCIAL_DOC);
   const [syncErr, setSyncErr] = useState<string | null>(null);
-  const [lightboxImg, setLightboxImg] = useState<{ src: string; title: string } | null>(null);
+  const [lightboxMedia, setLightboxMedia] = useState<{ src: string; title: string; isVideo?: boolean } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
 
@@ -186,7 +186,7 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
                     <img
                       src={p.avatarUrl}
                       alt={p.name}
-                      onClick={() => setLightboxImg({ src: p.avatarUrl!, title: p.name })}
+                      onClick={() => setLightboxMedia({ src: p.avatarUrl!, title: p.name })}
                       className="w-28 h-36 object-cover rounded-xl border-2 border-[#b08647] shadow cursor-pointer hover:scale-[1.02] transition shrink-0"
                     />
                   )}
@@ -362,16 +362,41 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
               className="p-3 rounded-xl bg-white border border-[#b89259] space-y-2.5 shadow-sm"
             >
               <div className="flex flex-col sm:flex-row items-start gap-3">
-                {c.imageUrl && (
+                {c.videoUrl ? (
+                  <div className="shrink-0 space-y-1">
+                    <video
+                      src={c.videoUrl}
+                      poster={c.imageUrl}
+                      controls
+                      loop
+                      muted
+                      playsInline
+                      className="w-36 h-48 object-cover rounded-xl border-2 border-[#7c3aed] shadow bg-black"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxMedia({
+                          src: c.videoUrl!,
+                          title: `${c.personaName} · ${c.platform}`,
+                          isVideo: true,
+                        })
+                      }
+                      className="w-full text-[10px] font-bold text-purple-900 bg-purple-100 hover:bg-purple-200 border border-purple-300 rounded-lg py-1 cursor-pointer"
+                    >
+                      🎬 Expand Reel ↗
+                    </button>
+                  </div>
+                ) : c.imageUrl ? (
                   <img
                     src={c.imageUrl}
                     alt={`${c.personaName} ${c.platform}`}
                     onClick={() =>
-                      setLightboxImg({ src: c.imageUrl!, title: `${c.personaName} · ${c.platform}` })
+                      setLightboxMedia({ src: c.imageUrl!, title: `${c.personaName} · ${c.platform}` })
                     }
                     className="w-28 h-36 object-cover rounded-xl border-2 border-[#b08647] shadow cursor-pointer hover:scale-[1.02] transition shrink-0"
                   />
-                )}
+                ) : null}
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="font-bold text-[#331d0b]">
@@ -529,10 +554,10 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
         />
       )}
 
-      {/* FULL-SIZE IMAGE LIGHTBOX */}
-      {lightboxImg && (
+      {/* FULL-SIZE IMAGE / VIDEO LIGHTBOX */}
+      {lightboxMedia && (
         <div
-          onClick={() => setLightboxImg(null)}
+          onClick={() => setLightboxMedia(null)}
           className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-pointer"
         >
           <div
@@ -540,20 +565,31 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
             className="max-w-lg w-full bg-[#2b1d13] border-2 border-[#c4a167] rounded-2xl overflow-hidden shadow-2xl"
           >
             <div className="px-3 py-2 flex items-center justify-between text-[#fbe8b5]">
-              <span className="font-bold text-xs">{lightboxImg.title}</span>
+              <span className="font-bold text-xs">{lightboxMedia.title}</span>
               <button
                 type="button"
-                onClick={() => setLightboxImg(null)}
+                onClick={() => setLightboxMedia(null)}
                 className="px-2 py-0.5 rounded bg-[#4e3523] text-xs font-bold cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <img
-              src={lightboxImg.src}
-              alt={lightboxImg.title}
-              className="w-full max-h-[75vh] object-contain bg-black"
-            />
+            {lightboxMedia.isVideo ? (
+              <video
+                src={lightboxMedia.src}
+                controls
+                autoPlay
+                loop
+                playsInline
+                className="w-full max-h-[75vh] object-contain bg-black"
+              />
+            ) : (
+              <img
+                src={lightboxMedia.src}
+                alt={lightboxMedia.title}
+                className="w-full max-h-[75vh] object-contain bg-black"
+              />
+            )}
           </div>
         </div>
       )}
