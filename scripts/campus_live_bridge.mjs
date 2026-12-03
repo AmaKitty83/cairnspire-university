@@ -33,7 +33,8 @@ if (!fs.existsSync(KEY_PATH)) {
 
 const LLM_PROVIDER = (process.env.LLM_PROVIDER || 'gemini').trim().toLowerCase();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const rawGeminiModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+const GEMINI_MODEL = rawGeminiModel === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : rawGeminiModel;
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://192.168.1.128:11434').replace(/\/+$/, '');
 const OLLAMA_MODEL = (process.env.OLLAMA_MODEL || 'qwen3:30b-a3b').trim();
 
@@ -59,11 +60,13 @@ const DEPT_CONFIG = {
   },
   'social-media': {
     name: 'Social Media',
-    head: { name: 'Agency Director', role: 'Social Media Dept. Head' },
+    head: { name: 'Faye', role: 'Agency Director (Dept. Head)' },
     team: [
-      { name: 'Persona & Lore Strategist', role: 'Persona Architect' },
-      { name: 'Content & Reel Director', role: 'Photo & Reel Scriptwriter' },
-      { name: 'Local ComfyUI Prompt Packager', role: 'RTX 5090 Visual Brief Specialist' },
+      { name: 'Persona Architect', role: 'Persona Architect & Lore Writer', mandate: 'Builds distinct, consistent voices, backstories, and content pillars for each AI persona.' },
+      { name: 'Visual Producer', role: 'Visual & Avatar Producer', mandate: 'Creates persona visuals and social assets via local RTX 5090 ComfyUI pipelines under Article V.' },
+      { name: 'Trix', role: 'Content & Copy Producer', mandate: 'Drafts captions, short-form scripts, and scheduled posts matching each persona voice.' },
+      { name: 'Community Manager', role: 'Community & Engagement Manager', mandate: 'Prepares audience reply drafts and moderation filters — never contacts minors or shares private family info.' },
+      { name: 'Analytics Strategist', role: 'Analytics & Growth Strategist', mandate: 'Reviews post performance, retention trends, and posting cadence adjustments.' },
     ],
   },
   'childrens-books': {
@@ -111,22 +114,43 @@ async function callLLM(systemPrompt, userPrompt) {
     return data?.message?.content || '{}';
   }
 
-  // Default: Google Gemini REST API
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    GEMINI_MODEL
-  )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  // Default: Google Gemini REST API with 25s timeout & automatic fallback across fast Flash models
+  const candidates = Array.from(
+    new Set(['gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', GEMINI_MODEL])
+  );
+  let lastErr = null;
+  for (const modelName of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelName
+    )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      }
+      const body = await res.text();
+      lastErr = new Error(`Gemini (${modelName}) HTTP ${res.status}: ${body}`);
+      if (res.status === 503 || res.status === 404 || res.status === 429) {
+        console.warn(`[LLM fallback] ${modelName} returned ${res.status}, trying next model...`);
+        continue;
+      }
+      throw lastErr;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[LLM fallback] ${modelName} failed (${err.message}), trying next model...`);
+    }
+  }
+  throw lastErr || new Error('All Gemini fallback models failed.');
 }
 
 function safeParseJson(raw, fallback) {
@@ -276,19 +300,21 @@ async function processDeptInbox(deptId, snapData) {
   if (!cfg) return;
 
   const chatMessages = Array.isArray(snapData.chatMessages) ? [...snapData.chatMessages] : [];
-  const pendingIdx = chatMessages.findIndex(
-    (m) => m.sender === 'chancellor' && m.status === 'pending'
-  );
-  if (pendingIdx === -1) return;
+  const pendingIndices = [];
+  chatMessages.forEach((m, i) => {
+    if (m.sender === 'chancellor' && m.status === 'pending') pendingIndices.push(i);
+  });
+  if (pendingIndices.length === 0) return;
 
   inFlight.add(deptId);
-  const userMsg = chatMessages[pendingIdx];
+  const latestIdx = pendingIndices[pendingIndices.length - 1];
+  const userMsg = chatMessages[latestIdx];
   const ref = db.doc(`campus_workspaces/dept_inbox_${deptId}`);
   console.log(`[${new Date().toLocaleTimeString()}] [${deptId}] New message from ${userMsg.senderName}: "${userMsg.text.slice(0, 80)}"`);
 
   try {
     if (await isDeptDetained(deptId)) {
-      chatMessages[pendingIdx] = { ...userMsg, status: 'replied' };
+      for (const idx of pendingIndices) chatMessages[idx] = { ...chatMessages[idx], status: 'replied' };
       chatMessages.push({
         id: `msg_${Date.now().toString(36)}`,
         sender: 'system',
@@ -337,14 +363,14 @@ Return strict JSON ONLY with keys:
     });
 
     const huddleLogs = Array.isArray(snapData.huddleLogs) ? [...snapData.huddleLogs] : [];
-    chatMessages[pendingIdx] = {
-      ...userMsg,
-      status: headPlan.needsAntigravityBuild
-        ? 'needs_antigravity'
-        : headPlan.needsDelegation
-          ? 'delegated'
-          : 'replied',
-    };
+    const nextStatus = headPlan.needsAntigravityBuild
+      ? 'needs_antigravity'
+      : headPlan.needsDelegation
+        ? 'delegated'
+        : 'replied';
+    for (const idx of pendingIndices) {
+      chatMessages[idx] = { ...chatMessages[idx], status: nextStatus };
+    }
 
     chatMessages.push({
       id: `msg_${Date.now().toString(36)}_head`,
@@ -367,7 +393,7 @@ Return strict JSON ONLY with keys:
 
     // Stage 2: Live Department Huddle & Specialist Execution
     const assignments = Array.isArray(headPlan.huddleAssignments)
-      ? headPlan.huddleAssignments.slice(0, 3)
+      ? headPlan.huddleAssignments.slice(0, 6)
       : [];
     if (headPlan.needsDelegation && assignments.length > 0) {
       const completedSummaries = [];
