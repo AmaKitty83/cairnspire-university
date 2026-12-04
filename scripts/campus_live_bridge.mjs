@@ -97,8 +97,9 @@ const DEPT_CONFIG = {
   },
 };
 
-async function callLLM(systemPrompt, userPrompt) {
-  if (LLM_PROVIDER === 'ollama') {
+async function callLLM(systemPrompt, userPrompt, opts = {}) {
+  const forceCloud = Boolean(opts.forceCloud);
+  if (!forceCloud && LLM_PROVIDER === 'ollama') {
     const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -117,9 +118,17 @@ async function callLLM(systemPrompt, userPrompt) {
     return data?.message?.content || '{}';
   }
 
-  // Default: Google Gemini REST API with 25s timeout & automatic fallback across fast Flash models
+  // Cloud Google Gemini REST API — full-intelligence models first (no Flash-Lite fallback hallucinations!)
   const candidates = Array.from(
-    new Set(['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', GEMINI_MODEL])
+    new Set([
+      'gemini-3.8-flash',
+      'gemini-3.7-flash',
+      'gemini-2.5-pro',
+      'gemini-2.5-flash',
+      'gemini-3-flash-preview',
+      'gemini-3.1-pro-preview',
+      GEMINI_MODEL,
+    ])
   );
   let lastErr = null;
   for (const modelName of candidates) {
@@ -130,11 +139,11 @@ async function callLLM(systemPrompt, userPrompt) {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(30000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.35 },
         }),
       });
       if (res.ok) {
@@ -154,6 +163,43 @@ async function callLLM(systemPrompt, userPrompt) {
     }
   }
   throw lastErr || new Error('All Gemini fallback models failed.');
+}
+
+async function getSocialMediaLiveContext() {
+  try {
+    const snap = await db.doc('campus_workspaces/social_media_data').get();
+    if (!snap.exists) return '';
+    const d = snap.data() || {};
+    const personas = (Array.isArray(d.personas) ? d.personas : []).map(
+      (p) => `- ${p.name} (${p.handle || 'no handle'}, status: ${p.status})`
+    );
+    const docs = (Array.isArray(d.documents) ? d.documents : [])
+      .slice(0, 20)
+      .map((x) => `- "${x.title}" [${x.category}] (${x.updatedDate || ''})`);
+    const drafts = (Array.isArray(d.contentDrafts) ? d.contentDrafts : [])
+      .slice(0, 15)
+      .map(
+        (x) =>
+          `- ${x.personaName} | ${x.platform} | ${x.scheduledDate || 'unscheduled'} | ${x.status}${x.videoUrl ? ' [VIDEO REEL]' : ''}`
+      );
+    const notes = (Array.isArray(d.notes) ? d.notes : [])
+      .slice(0, 10)
+      .map((n) => `- "${n.title}"`);
+    return `\nLIVE CAIRNSPIRE MEDIA STUDIO INVENTORY (100% REAL CURRENT STATE — DO NOT CONTRADICT OR INVENT FILES):
+📖 Character Bibles (${personas.length}):
+${personas.join('\n') || '(none)'}
+
+📄 Docs & Scripts (${docs.length}):
+${docs.join('\n') || '(none)'}
+
+📅 Content Calendar Drafts (${drafts.length} shown):
+${drafts.join('\n') || '(none)'}
+
+📝 Director's Notes (${notes.length}):
+${notes.join('\n') || '(none)'}`;
+  } catch {
+    return '';
+  }
 }
 
 function safeParseJson(raw, fallback) {
@@ -390,6 +436,9 @@ async function processDeptInbox(deptId, snapData) {
       .map((m) => `${m.senderName}: ${m.text}`)
       .join('\n');
 
+    const liveStudioContext = deptId === 'social-media' ? await getSocialMediaLiveContext() : '';
+    const llmOpts = { forceCloud: deptId === 'social-media' };
+
     const studioRealLocations =
       deptId === 'social-media'
         ? `\nREAL STORAGE LOCATIONS (ARTICLE IV — RADICAL HONESTY):
@@ -402,7 +451,7 @@ async function processDeptInbox(deptId, snapData) {
   • 🖼️ Digital Media Vault tab (all pictures & Reels)
   • 📊 Production Sheets tab (spreadsheets)
   • 📝 Director's Notes tab (quick notes — saved via deliverables.newNotes)
-- Always tell Amarette the exact real Studio tab name where work is saved. Never hide or restrict any file from her.`
+- Always tell Amarette the exact real Studio tab name where work is saved. Never hide or restrict any file from her.${liveStudioContext}`
         : '';
 
     const headSystem = `You are ${cfg.head.name}, ${cfg.head.role} of ${cfg.name} at Cairnspire University.
@@ -425,7 +474,8 @@ Return strict JSON ONLY with keys:
 
     const headRaw = await callLLM(
       headSystem,
-      `Recent chat:\n${recentHistory}\n\nRespond to the latest message from ${userMsg.senderName}.`
+      `Recent chat:\n${recentHistory}\n\nRespond to the latest message from ${userMsg.senderName}.`,
+      llmOpts
     );
     const headPlan = safeParseJson(headRaw, {
       headReply: `Got it! I've logged your message for ${cfg.name}.`,
@@ -493,7 +543,7 @@ ARTICLE IV (RADICAL HONESTY):
 - To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
 - To save a real post/Reel draft in 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Reel", "caption": "...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
 - To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
-- Everything you save is 100% visible to Director Amarette — never hide files from her.
+- Everything you save is 100% visible to Director Amarette — never hide files from her.${liveStudioContext}
 Return strict JSON ONLY:
 {
   "agentReply": "1-3 sentence honest report back to ${cfg.head.name} naming the exact real Studio tab & doc title you saved",
@@ -509,7 +559,8 @@ Return strict JSON ONLY:
           try {
             const agentRaw = await callLLM(
               agentSystem,
-              `Chancellor request: ${userMsg.text}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`
+              `Chancellor request: ${userMsg.text}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`,
+              llmOpts
             );
             const agentOut = safeParseJson(agentRaw, {
               agentReply: 'Task noted and drafted for review.',
