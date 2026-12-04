@@ -11,6 +11,26 @@ interface StudioMediaVaultViewProps {
 
 const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
+    id: 'builtin_olivier_true_v8_modern',
+    title: 'Olivier — True Modern Dusk Benchmark (Bible v8)',
+    mediaType: 'image',
+    url: '/assets/social-media/olivier-bible-v8.png?v=8',
+    personaTag: 'Olivier',
+    status: 'Benchmark',
+    notes: 'Chancellor-approved Olivier hero portrait (WAI v17 + browndust_wai_v9 0.9 + 4-ref IP-Adapter PLUS FACE 0.70).',
+    createdAt: '2026-12-04',
+  },
+  {
+    id: 'builtin_olivier_true_v8_cozy',
+    title: 'Olivier — Cozy Morning Kitchen Visit (v8)',
+    mediaType: 'image',
+    url: '/assets/social-media/olivier-cozy-v8.png?v=8',
+    personaTag: 'Olivier',
+    status: 'Approved',
+    notes: 'Olivier visiting Justia’s kitchen (WAI v17 + BD2 LoRA + 4-ref IP-Adapter).',
+    createdAt: '2026-12-04',
+  },
+  {
     id: 'builtin_justia_true_v8_regular',
     title: 'Justia (Regular) — Bakery & Cooking Benchmark (v8)',
     mediaType: 'image',

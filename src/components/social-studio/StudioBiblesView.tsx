@@ -11,7 +11,8 @@ interface StudioBiblesViewProps {
 const DEFAULT_AVATARS = [
   { label: 'Justia (Regular Cooking v8)', url: '/assets/social-media/justia-bible-v8-regular.png?v=8' },
   { label: 'Sacred Justia (Long Hair v8)', url: '/assets/social-media/justia-bible-v8-sacred.png?v=8' },
-  { label: 'Olivier (Magical Winter)', url: '/assets/social-media/holiday-solo-olivier.png?v=1' },
+  { label: 'Olivier (True Modern v8)', url: '/assets/social-media/olivier-bible-v8.png?v=8' },
+  { label: 'Olivier (Cozy Kitchen v8)', url: '/assets/social-media/olivier-cozy-v8.png?v=8' },
   { label: 'Justia (Approved Bakery)', url: '/assets/social-media/justia-bakery-approved.jpg' },
   { label: 'Mamonir (Bible v5)', url: '/assets/social-media/mamonir-bible-v5.png?v=5' },
   { label: 'Palette (True Bedroom v8)', url: '/assets/social-media/palette-bible-v8.png?v=8' },
