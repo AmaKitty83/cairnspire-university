@@ -9,13 +9,13 @@ interface StudioBiblesViewProps {
 }
 
 const DEFAULT_AVATARS = [
+  { label: 'Justia (Bible v5)', url: '/assets/social-media/justia-bible-v5.png?v=5' },
   { label: 'Justia (Approved Bakery)', url: '/assets/social-media/justia-bakery-approved.jpg' },
-  { label: 'Justia (Portrait)', url: '/assets/social-media/justia-concept.jpg?v=4' },
-  { label: 'Mamonir', url: '/assets/social-media/mamonir-concept.jpg?v=4' },
-  { label: 'Palette', url: '/assets/social-media/palette-concept.jpg?v=4' },
-  { label: 'Eclipse', url: '/assets/social-media/eclipse-concept.jpg?v=4' },
-  { label: 'Nebris', url: '/assets/social-media/nebris-concept.jpg?v=4' },
-  { label: 'Morpeah', url: '/assets/social-media/morpeah-concept.jpg?v=4' },
+  { label: 'Mamonir (Bible v5)', url: '/assets/social-media/mamonir-bible-v5.png?v=5' },
+  { label: 'Palette (Bible v5)', url: '/assets/social-media/palette-bible-v5.png?v=5' },
+  { label: 'Eclipse (Bible v5)', url: '/assets/social-media/eclipse-bible-v5.png?v=5' },
+  { label: 'Nebris (Bible v5)', url: '/assets/social-media/nebris-bible-v5.png?v=5' },
+  { label: 'Morpeah (Bible v5)', url: '/assets/social-media/morpeah-bible-v5.png?v=5' },
 ];
 
 export function StudioBiblesView({
@@ -304,39 +304,50 @@ export function StudioBiblesView({
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               {mode === 'view' ? (
                 <>
-                  {/* Quick Bio & Metadata Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="bg-[#0F1117] border border-white/10 rounded-xl p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
-                          Instagram Bio & Disclaimer
-                        </span>
-                        {draft.bioText && (
-                          <button
-                            onClick={() => copyText('bio', draft.bioText || '')}
-                            className="text-[11px] text-slate-300 hover:text-white bg-white/5 px-2 py-0.5 rounded cursor-pointer"
-                          >
-                            {copied === 'bio' ? '✓ Copied' : '📋 Copy Bio'}
-                          </button>
-                        )}
+                  {/* Hero Portrait + Bio & Metadata Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    {draft.avatarUrl && (
+                      <div className="bg-[#0F1117] border border-rose-400/30 rounded-xl overflow-hidden shadow-lg">
+                        <img
+                          src={draft.avatarUrl}
+                          alt={draft.name}
+                          className="w-full aspect-[2/3] object-cover object-top"
+                        />
                       </div>
-                      <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
-                        {draft.bioText || 'No bio drafted yet.'}
-                      </p>
-                    </div>
+                    )}
+                    <div className={`${draft.avatarUrl ? 'md:col-span-2' : 'md:col-span-3'} grid grid-cols-1 gap-4`}>
+                      <div className="bg-[#0F1117] border border-white/10 rounded-xl p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                            Instagram Bio & Disclaimer
+                          </span>
+                          {draft.bioText && (
+                            <button
+                              onClick={() => copyText('bio', draft.bioText || '')}
+                              className="text-[11px] text-slate-300 hover:text-white bg-white/5 px-2 py-0.5 rounded cursor-pointer"
+                            >
+                              {copied === 'bio' ? '✓ Copied' : '📋 Copy Bio'}
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+                          {draft.bioText || 'No bio drafted yet.'}
+                        </p>
+                      </div>
 
-                    <div className="bg-[#0F1117] border border-white/10 rounded-xl p-4 space-y-2.5">
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                          Voice & Tone
+                      <div className="bg-[#0F1117] border border-white/10 rounded-xl p-4 space-y-2.5">
+                        <div>
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                            Voice & Tone
+                          </div>
+                          <p className="text-xs text-slate-200 mt-1">{draft.voiceTone}</p>
                         </div>
-                        <p className="text-xs text-slate-200 mt-1">{draft.voiceTone}</p>
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
-                          Content Pillars
+                        <div>
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                            Content Pillars
+                          </div>
+                          <p className="text-xs text-slate-200 mt-1">{draft.pillars}</p>
                         </div>
-                        <p className="text-xs text-slate-200 mt-1">{draft.pillars}</p>
                       </div>
                     </div>
                   </div>
