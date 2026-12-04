@@ -178,50 +178,101 @@ async function isDeptDetained(deptId) {
   return !snap.empty;
 }
 
-async function applyDeliverables(deptId, deliverables) {
+async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
   if (!deliverables || typeof deliverables !== 'object') return [];
   const applied = [];
 
   if (deptId === 'social-media') {
     const ref = db.doc('campus_workspaces/social_media_data');
     const snap = await ref.get();
-    const cur = snap.exists ? snap.data() : { personas: [], contentDrafts: [], documents: [] };
+    const cur = snap.exists
+      ? snap.data()
+      : { personas: [], contentDrafts: [], documents: [], notes: [] };
     let changed = false;
 
     const personas = Array.isArray(cur.personas) ? [...cur.personas] : [];
     const drafts = Array.isArray(cur.contentDrafts) ? [...cur.contentDrafts] : [];
     const docs = Array.isArray(cur.documents) ? [...cur.documents] : [];
+    const notes = Array.isArray(cur.notes) ? [...cur.notes] : [];
 
     if (Array.isArray(deliverables.newDrafts) && deliverables.newDrafts.length) {
-      for (const d of deliverables.newDrafts.slice(0, 3)) {
-        if (!d?.caption) continue;
+      let savedDrafts = 0;
+      for (const d of deliverables.newDrafts.slice(0, 10)) {
+        const captionText =
+          typeof d === 'string'
+            ? d.trim()
+            : String(d?.caption || d?.text || d?.title || '').trim();
+        if (!captionText) continue;
         drafts.unshift({
           id: `cd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-          personaName: String(d.personaName || 'Social Persona'),
-          platform: String(d.platform || 'Instagram'),
-          caption: String(d.caption),
-          visualPrompt: String(d.visualPrompt || ''),
-          reelScript: d.reelScript ? String(d.reelScript) : undefined,
+          personaName: String(d?.personaName || 'Social Persona'),
+          platform: String(d?.platform || 'Instagram'),
+          caption: captionText,
+          visualPrompt: String(d?.visualPrompt || ''),
+          reelScript: d?.reelScript ? String(d.reelScript) : undefined,
           status: 'Draft Ready',
         });
+        savedDrafts++;
         changed = true;
       }
-      applied.push(`Staged ${deliverables.newDrafts.length} draft(s) in Social Media Studio`);
+      if (savedDrafts > 0) {
+        applied.push(`Saved ${savedDrafts} draft(s) in 📅 Content Calendar`);
+      }
     }
 
     if (Array.isArray(deliverables.newDocs) && deliverables.newDocs.length) {
-      for (const docItem of deliverables.newDocs.slice(0, 2)) {
-        if (!docItem?.title || !docItem?.body) continue;
+      let savedDocs = 0;
+      const savedTitles = [];
+      for (const docItem of deliverables.newDocs.slice(0, 10)) {
+        let title = '';
+        let body = '';
+        let category = `Agent Filing (${authorName})`;
+        if (typeof docItem === 'string' && docItem.trim()) {
+          title = `${authorName} — Filed Document`;
+          body = docItem.trim();
+        } else if (docItem && typeof docItem === 'object') {
+          title = String(docItem.title || docItem.name || `${authorName} — Strategy Document`).trim();
+          body = String(
+            docItem.body || docItem.content || docItem.text || docItem.summary || ''
+          ).trim();
+          if (docItem.category) category = String(docItem.category).trim();
+        }
+        if (!title || !body) continue;
         docs.unshift({
-          id: `sm_doc_${Date.now().toString(36)}`,
-          title: String(docItem.title),
-          category: String(docItem.category || 'Strategy Brief'),
+          id: `sm_doc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          title,
+          category,
           updatedDate: new Date().toISOString().slice(0, 10),
-          body: String(docItem.body),
+          body,
         });
+        savedDocs++;
+        savedTitles.push(title);
         changed = true;
       }
-      applied.push(`Filed ${deliverables.newDocs.length} strategy document(s)`);
+      if (savedDocs > 0) {
+        applied.push(`Saved ${savedDocs} doc(s) in 📄 Docs & Scripts: ${savedTitles.join(', ')}`);
+      }
+    }
+
+    if (Array.isArray(deliverables.newNotes) && deliverables.newNotes.length) {
+      let savedNotes = 0;
+      for (const n of deliverables.newNotes.slice(0, 5)) {
+        const body = typeof n === 'string' ? n.trim() : String(n?.body || n?.text || '').trim();
+        if (!body) continue;
+        notes.unshift({
+          id: `note_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          title: String(n?.title || `Note from ${authorName}`),
+          body,
+          color: 'violet',
+          pinned: false,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        });
+        savedNotes++;
+        changed = true;
+      }
+      if (savedNotes > 0) {
+        applied.push(`Added ${savedNotes} note(s) in 📝 Director's Notes`);
+      }
     }
 
     if (changed) {
@@ -230,8 +281,9 @@ async function applyDeliverables(deptId, deliverables) {
           personas,
           contentDrafts: drafts,
           documents: docs,
+          notes,
           updatedAt: FieldValue.serverTimestamp(),
-          updatedBy: 'social-media-director',
+          updatedBy: authorName || 'social-media-director',
         },
         { merge: true }
       );
@@ -338,11 +390,26 @@ async function processDeptInbox(deptId, snapData) {
       .map((m) => `${m.senderName}: ${m.text}`)
       .join('\n');
 
+    const studioRealLocations =
+      deptId === 'social-media'
+        ? `\nREAL STORAGE LOCATIONS (ARTICLE IV — RADICAL HONESTY):
+- You do NOT have a Linux filesystem, NO /shared/ directories, NO backend console, and NO ability to edit React UI code or create new tabs.
+- NEVER invent fake directory paths (like /shared/...), fake partitions, or fake tab names.
+- Every single file you save is 100% visible to Executive Producer (Director Amarette) immediately in her Cairnspire Media Studio tabs:
+  • 📄 Docs & Scripts tab (all strategy docs, audits, scripts, manifests — saved via deliverables.newDocs)
+  • 📖 Character Bibles tab (all persona dossiers)
+  • 📅 Content Calendar tab (all scheduled posts & drafts — saved via deliverables.newDrafts)
+  • 🖼️ Digital Media Vault tab (all pictures & Reels)
+  • 📊 Production Sheets tab (spreadsheets)
+  • 📝 Director's Notes tab (quick notes — saved via deliverables.newNotes)
+- Always tell Amarette the exact real Studio tab name where work is saved. Never hide or restrict any file from her.`
+        : '';
+
     const headSystem = `You are ${cfg.head.name}, ${cfg.head.role} of ${cfg.name} at Cairnspire University.
 Follow the Campus Constitution strictly:
 - Article II: NEVER post publicly, NEVER buy/spend money, NEVER message outsiders without a Chancellor ! Permit.
 - Article III: Keep Brown Dust 2 and Parents-Only games strictly in the Parents-Only Vault. Never expose private health/finance data.
-- If the user asks for React UI code changes, new web pages, or firestore.rules edits, set needsAntigravityBuild: true and explain cleanly what Antigravity needs to build.
+- Article IV (Radical Honesty): NEVER invent fake file paths, fake folders, or claim you edited UI code. If the user asks for React UI code changes, new web pages, or firestore.rules edits, set needsAntigravityBuild: true and tell her clearly that Antigravity (not you) must build that UI change — do NOT pretend you already built or deployed UI code.${studioRealLocations}
 Your team roster: ${JSON.stringify(cfg.team)}
 
 Return strict JSON ONLY with keys:
@@ -421,13 +488,20 @@ Return strict JSON ONLY with keys:
         assignments.map(async (asgn) => {
           const agentSystem = `You are ${asgn.assigneeName} (${asgn.assigneeRole}) inside ${cfg.name} at Cairnspire University.
 Complete the delegated task concisely following the Campus Constitution (zero public posting, zero purchases, Instagram-TOS-safe zero-nudity fan/parody content for Social Media, Parents-Only separation for BD2).
+ARTICLE IV (RADICAL HONESTY):
+- NEVER invent fake file paths (like /shared/...), fake folders, or claim you edited UI code / dashboards.
+- To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
+- To save a real post/Reel draft in 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Reel", "caption": "...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
+- To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
+- Everything you save is 100% visible to Director Amarette — never hide files from her.
 Return strict JSON ONLY:
 {
-  "agentReply": "1-3 sentence report back to ${cfg.head.name} in the Department Huddle",
-  "actionTaken": "Short summary of what you produced",
+  "agentReply": "1-3 sentence honest report back to ${cfg.head.name} naming the exact real Studio tab & doc title you saved",
+  "actionTaken": "Short truthful summary of what you produced",
   "deliverables": {
     "newDrafts": [],
     "newDocs": [],
+    "newNotes": [],
     "newBd2Teams": [],
     "newFamilyGames": []
   }
@@ -458,7 +532,11 @@ Return strict JSON ONLY:
 
       for (let i = 0; i < specialistResults.length; i++) {
         const { asgn, agentOut } = specialistResults[i];
-        const appliedNotes = await applyDeliverables(deptId, agentOut.deliverables);
+        const appliedNotes = await applyDeliverables(
+          deptId,
+          agentOut.deliverables,
+          String(asgn.assigneeName || 'Specialist')
+        );
         const actionLine = [agentOut.actionTaken, ...appliedNotes].filter(Boolean).join(' · ');
 
         huddleLogs.unshift({
