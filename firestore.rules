@@ -167,7 +167,8 @@ rules_version = '2';
 //     Access: Chancellor, University, and Guest read-only (`isCampusReader`);
 //             Chancellor and University (`isCampusOperator`) only for create, update, and delete.
 //     Covers Campus Workspaces: Geology, Communications, Social Media, Research & Development.
-//     Validated via isValidVaultDocument with UID and immutable createdAt protections.
+//     Validated via isValidVaultDocument with UID and immutable createdAt protections
+//     (optional `notes` permits either string 0..20000 chars or list <= 500 items, e.g., DirectorNoteItem[] in social_media_data).
 //
 // 17. Collection: detainments/{detainmentId} (Executive Quarantine Ledger)
 //     Access: Read, create, update restricted to `isCampusOperator()`; Delete: DENIED.
@@ -335,6 +336,10 @@ service cloud.firestore {
 
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
     }
 
     function isValidEmail(email) {
@@ -612,7 +617,9 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is timestamp) &&
         isValidOptionalString(data, 'title', 0, 200) &&
         isValidOptionalString(data, 'name', 0, 200) &&
-        isValidOptionalString(data, 'notes', 0, 20000) &&
+        (!('notes' in data) ||
+          isValidString(data.notes, 0, 20000) ||
+          isValidList(data.notes, 500)) &&
         isValidOptionalString(data, 'description', 0, 10000) &&
         isValidOptionalString(data, 'updatedBy', 0, 254);
     }

@@ -82,6 +82,7 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
 
   async function persist(patch: Partial<SocialMediaWorkspaceDoc>) {
     if (!canEdit) return;
+    const prev = data;
     const next: SocialMediaWorkspaceDoc = {
       ...data,
       ...patch,
@@ -91,7 +92,10 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
       await saveSocialMediaWorkspace(next, userEmail);
       setSyncErr(null);
     } catch (err: unknown) {
-      setSyncErr(err instanceof Error ? err.message : 'Could not save to Firestore.');
+      const msg = err instanceof Error ? err.message : 'Could not save to Firestore.';
+      setSyncErr(msg);
+      setData(prev);
+      throw err;
     }
   }
 
@@ -160,8 +164,11 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
 
         <div className="flex items-center gap-2 shrink-0">
           {syncErr ? (
-            <span className="hidden sm:inline-flex text-[11px] px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-400/30 text-red-300">
-              Sync Error
+            <span
+              title={syncErr}
+              className="hidden sm:inline-flex text-[11px] px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-400/30 text-red-300 max-w-xs truncate"
+            >
+              Sync Error: {syncErr}
             </span>
           ) : (
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-emerald-300">

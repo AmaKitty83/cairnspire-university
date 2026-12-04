@@ -11,6 +11,29 @@ function cleanActor(actorEmail: string): string {
   return (actorEmail || auth.currentUser?.email || '').trim().toLowerCase();
 }
 
+/**
+ * Recursively removes `undefined` keys from plain objects and arrays so
+ * Firebase Web SDK `setDoc()` never throws "Unsupported field value: undefined".
+ */
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        if (v !== undefined) {
+          out[k] = stripUndefinedDeep(v);
+        }
+      }
+      return out as T;
+    }
+  }
+  return value;
+}
+
 // ============================================================================
 // 1. GEOLOGY WORKSPACE (campus_workspaces/geology_data)
 // ============================================================================
@@ -436,14 +459,19 @@ export async function saveSocialMediaWorkspace(
   data: SocialMediaWorkspaceDoc,
   actorEmail: string
 ): Promise<void> {
+  const sanitized = stripUndefinedDeep({
+    ...data,
+    personas: data.personas || [],
+    contentDrafts: data.contentDrafts || [],
+    documents: data.documents || [],
+    vaultItems: data.vaultItems || [],
+    sheets: data.sheets || [],
+    notes: data.notes || [],
+  });
   await setDoc(
     doc(db, 'campus_workspaces', 'social_media_data'),
     {
-      ...data,
-      documents: data.documents || [],
-      vaultItems: data.vaultItems || [],
-      sheets: data.sheets || [],
-      notes: data.notes || [],
+      ...sanitized,
       updatedAt: serverTimestamp(),
       updatedBy: cleanActor(actorEmail),
     },
