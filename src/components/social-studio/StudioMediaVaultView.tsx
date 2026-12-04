@@ -33,9 +33,9 @@ const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   },
   {
     id: 'builtin_holiday_duo_mamonir_palette',
-    title: 'Mamonir & Palette — Festive Studio Holiday Duo',
+    title: 'Mamonir & Palette — Festive Studio Holiday Duo (v2)',
     mediaType: 'image',
-    url: '/assets/social-media/holiday-duo-mamonir-palette.png?v=1',
+    url: '/assets/social-media/holiday-duo-mamonir-palette.png?v=2',
     personaTag: 'Mamonir & Palette',
     status: 'Approved',
     notes: 'Miracle Santa Mamonir & Operation Christmas Palette holiday loft duo.',
