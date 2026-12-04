@@ -1,0 +1,734 @@
+import { useMemo, useRef, useState } from 'react';
+import type { ContentDraftItem, MediaVaultItem } from '../../services/departmentWorkspacesService';
+
+interface StudioMediaVaultViewProps {
+  vaultItems: MediaVaultItem[];
+  contentDrafts: ContentDraftItem[];
+  canEdit: boolean;
+  onSaveVault: (next: MediaVaultItem[]) => Promise<void>;
+  onStageToCalendar: (item: MediaVaultItem) => void;
+}
+
+const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
+  {
+    id: 'builtin_justia_approved',
+    title: 'Justia — Bakery Benchmark (Chancellor Approved)',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-bakery-approved.jpg',
+    personaTag: 'Justia',
+    status: 'Benchmark',
+    notes: 'Chancellor-approved fanservice / IG-safe aesthetic benchmark.',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_justia_corset',
+    title: 'Justia — Bakery Corset Alt',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-bakery-corset.jpg',
+    personaTag: 'Justia',
+    status: 'Draft',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_justia_concept',
+    title: 'Justia — Concept Portrait v4',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-concept.jpg?v=4',
+    personaTag: 'Justia',
+    status: 'Approved',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_justia_reel',
+    title: 'Justia — Wan 2.2 I2V Reel',
+    mediaType: 'video',
+    url: '/assets/social-media/justia-reel.mp4?v=1',
+    personaTag: 'Justia',
+    status: 'Draft',
+    notes: 'Rendered locally on RTX 5090 (Wan 2.2 14B I2V).',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_mamonir_concept',
+    title: 'Mamonir — Gothic Royal Portrait',
+    mediaType: 'image',
+    url: '/assets/social-media/mamonir-concept.jpg?v=4',
+    personaTag: 'Mamonir',
+    status: 'Approved',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_mamonir_reel',
+    title: 'Mamonir — Wan 2.2 I2V Reel',
+    mediaType: 'video',
+    url: '/assets/social-media/mamonir-reel.mp4?v=1',
+    personaTag: 'Mamonir',
+    status: 'Draft',
+    notes: 'Rendered locally on RTX 5090 (Wan 2.2 14B I2V).',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_palette_concept',
+    title: 'Palette — Cozy Atelier Portrait',
+    mediaType: 'image',
+    url: '/assets/social-media/palette-concept.jpg?v=4',
+    personaTag: 'Palette',
+    status: 'Approved',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_palette_reel',
+    title: 'Palette — Wan 2.2 I2V Reel',
+    mediaType: 'video',
+    url: '/assets/social-media/palette-reel.mp4?v=1',
+    personaTag: 'Palette',
+    status: 'Draft',
+    notes: 'Rendered locally on RTX 5090 (Wan 2.2 14B I2V).',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_eclipse_concept',
+    title: 'Eclipse — Concept Portrait',
+    mediaType: 'image',
+    url: '/assets/social-media/eclipse-concept.jpg?v=4',
+    personaTag: 'Eclipse',
+    status: 'Draft',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_nebris_concept',
+    title: 'Nebris — Concept Portrait',
+    mediaType: 'image',
+    url: '/assets/social-media/nebris-concept.jpg?v=4',
+    personaTag: 'Nebris',
+    status: 'Draft',
+    createdAt: '2026-12-03',
+  },
+  {
+    id: 'builtin_morpeah_concept',
+    title: 'Morpeah — Concept Portrait',
+    mediaType: 'image',
+    url: '/assets/social-media/morpeah-concept.jpg?v=4',
+    personaTag: 'Morpeah',
+    status: 'Draft',
+    createdAt: '2026-12-03',
+  },
+];
+
+export function StudioMediaVaultView({
+  vaultItems,
+  contentDrafts,
+  canEdit,
+  onSaveVault,
+  onStageToCalendar,
+}: StudioMediaVaultViewProps) {
+  const [typeFilter, setTypeFilter] = useState<'all' | 'image' | 'video'>('all');
+  const [personaFilter, setPersonaFilter] = useState<string>('All');
+  const [search, setSearch] = useState('');
+  const [activeItem, setActiveItem] = useState<MediaVaultItem | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  // Add asset form
+  const [newTitle, setNewTitle] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const [newType, setNewType] = useState<'image' | 'video'>('image');
+  const [newPersona, setNewPersona] = useState('Justia');
+  const [newPrompt, setNewPrompt] = useState('');
+
+  // Image Editor Adjustments
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [saturate, setSaturate] = useState(100);
+  const [cropAspect, setCropAspect] = useState<'original' | '9:16' | '4:5' | '1:1'>('original');
+  const [videoSpeed, setVideoSpeed] = useState(1);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+
+  // Merge Firestore vaultItems (overrides) + built-in studio files + any extra draft media
+  const mergedItems = useMemo(() => {
+    const byId = new Map<string, MediaVaultItem>();
+    for (const b of BUILTIN_STUDIO_ASSETS) byId.set(b.id, b);
+    for (const v of vaultItems) byId.set(v.id, v);
+    // Attach prompts from drafts if matching URL
+    const promptByUrl = new Map<string, string>();
+    for (const d of contentDrafts) {
+      if (d.imageUrl && d.visualPrompt) promptByUrl.set(d.imageUrl.split('?')[0], d.visualPrompt);
+      if (d.videoUrl && d.visualPrompt) promptByUrl.set(d.videoUrl.split('?')[0], d.visualPrompt);
+    }
+    return Array.from(byId.values()).map((item) => {
+      if (!item.prompt) {
+        const matched = promptByUrl.get(item.url.split('?')[0]);
+        if (matched) return { ...item, prompt: matched };
+      }
+      return item;
+    });
+  }, [vaultItems, contentDrafts]);
+
+  const personaTags = useMemo(
+    () => ['All', ...Array.from(new Set(mergedItems.map((i) => i.personaTag)))],
+    [mergedItems]
+  );
+
+  const filtered = mergedItems.filter((item) => {
+    if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
+    if (personaFilter !== 'All' && item.personaTag !== personaFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.personaTag.toLowerCase().includes(q) ||
+      (item.notes || '').toLowerCase().includes(q)
+    );
+  });
+
+  function openInspector(item: MediaVaultItem) {
+    setActiveItem({ ...item });
+    setBrightness(100);
+    setContrast(100);
+    setSaturate(100);
+    setCropAspect('original');
+    setVideoSpeed(1);
+  }
+
+  async function saveInspectorChanges() {
+    if (!canEdit || !activeItem) return;
+    const exists = vaultItems.some((v) => v.id === activeItem.id);
+    const next = exists
+      ? vaultItems.map((v) => (v.id === activeItem.id ? activeItem : v))
+      : [activeItem, ...vaultItems];
+    await onSaveVault(next);
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !canEdit) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Direct browser upload supports images (under ~700KB). For MP4 videos, paste the studio URL or ComfyUI path.');
+      return;
+    }
+    // Compress to JPEG dataURL via canvas so it fits cleanly in Firestore
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = () => {
+      img.onload = async () => {
+        const maxDim = 900;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const item: MediaVaultItem = {
+          id: `vault_${Date.now().toString(36)}`,
+          title: file.name.replace(/\.[^.]+$/, ''),
+          mediaType: 'image',
+          url: dataUrl,
+          personaTag: newPersona || 'Justia',
+          status: 'Draft',
+          createdAt: new Date().toISOString().slice(0, 10),
+        };
+        await onSaveVault([item, ...vaultItems]);
+        setShowAddForm(false);
+        openInspector(item);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleAddByUrl() {
+    if (!canEdit || !newTitle.trim() || !newUrl.trim()) return;
+    const item: MediaVaultItem = {
+      id: `vault_${Date.now().toString(36)}`,
+      title: newTitle.trim(),
+      mediaType: newType,
+      url: newUrl.trim(),
+      personaTag: newPersona.trim() || 'General',
+      status: 'Draft',
+      prompt: newPrompt.trim() || undefined,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    await onSaveVault([item, ...vaultItems]);
+    setNewTitle('');
+    setNewUrl('');
+    setNewPrompt('');
+    setShowAddForm(false);
+    openInspector(item);
+  }
+
+  function exportEditedImage() {
+    if (!activeItem || activeItem.mediaType !== 'image') return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      let sx = 0;
+      let sy = 0;
+      let sw = img.width;
+      let sh = img.height;
+      if (cropAspect !== 'original') {
+        const targetRatio =
+          cropAspect === '9:16' ? 9 / 16 : cropAspect === '4:5' ? 4 / 5 : 1;
+        const srcRatio = img.width / img.height;
+        if (srcRatio > targetRatio) {
+          sw = img.height * targetRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / targetRatio;
+          sy = (img.height - sh) / 2;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(sw);
+      canvas.height = Math.round(sh);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%)`;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `${activeItem.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-edited.png`;
+      a.click();
+    };
+    img.src = activeItem.url;
+  }
+
+  return (
+    <div className="flex flex-col h-full min-h-0 gap-4">
+      {/* Toolbar */}
+      <div className="bg-[#161922] border border-white/10 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(['all', 'image', 'video'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTypeFilter(t)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
+                typeFilter === t
+                  ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                  : 'bg-[#0F1117] border-white/10 text-slate-400 hover:text-white'
+              }`}
+            >
+              {t === 'all' ? `All (${mergedItems.length})` : t === 'image' ? '🖼️ Pictures' : '🎬 Videos'}
+            </button>
+          ))}
+          <select
+            value={personaFilter}
+            onChange={(e) => setPersonaFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/10 text-xs text-slate-200"
+          >
+            {personaTags.map((tag) => (
+              <option key={tag} value={tag}>
+                Persona: {tag}
+              </option>
+            ))}
+          </select>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search vault assets..."
+            className="px-3 py-1.5 rounded-lg bg-[#0F1117] border border-white/10 text-xs text-white placeholder-slate-500 w-48"
+          />
+        </div>
+
+        {canEdit && (
+          <button
+            onClick={() => setShowAddForm((s) => !s)}
+            className="px-3.5 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold cursor-pointer"
+          >
+            {showAddForm ? '✕ Close Upload' : '+ Upload / Add Media'}
+          </button>
+        )}
+      </div>
+
+      {/* Add / Upload Drawer */}
+      {showAddForm && canEdit && (
+        <div className="bg-[#161922] border border-rose-400/35 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2 border-r-0 md:border-r border-white/10 md:pr-4">
+            <div className="text-xs font-bold text-rose-300 uppercase tracking-wider">
+              Upload Picture from Computer
+            </div>
+            <p className="text-xs text-slate-400">
+              Instantly adds your edited image or reference benchmark to the Digital Vault.
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                value={newPersona}
+                onChange={(e) => setNewPersona(e.target.value)}
+                placeholder="Persona tag (e.g. Justia)"
+                className="px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white w-40"
+              />
+              <label className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-xs font-semibold cursor-pointer">
+                Choose Image File
+                <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+              Link Studio Image / Video URL
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Asset title"
+                className="px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white"
+              />
+              <select
+                value={newType}
+                onChange={(e) => setNewType(e.target.value as 'image' | 'video')}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white"
+              >
+                <option value="image">Picture</option>
+                <option value="video">Video / Reel</option>
+              </select>
+            </div>
+            <input
+              value={newUrl}
+              onChange={(e) => setNewUrl(e.target.value)}
+              placeholder="/assets/social-media/... or https://..."
+              className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white"
+            />
+            <div className="flex justify-end">
+              <button
+                onClick={handleAddByUrl}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
+              >
+                Add to Vault
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Vault Grid */}
+      <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 content-start pb-4">
+        {filtered.map((item) => (
+          <div
+            key={item.id}
+            onClick={() => openInspector(item)}
+            className="group bg-[#161922] border border-white/10 hover:border-rose-400/50 rounded-xl overflow-hidden cursor-pointer transition flex flex-col"
+          >
+            <div className="relative aspect-[3/4] bg-[#0B0D12] overflow-hidden">
+              {item.mediaType === 'video' ? (
+                <>
+                  <video
+                    src={item.url}
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                  <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-[10px] font-bold text-rose-300 border border-rose-400/40">
+                    🎬 REEL MP4
+                  </div>
+                </>
+              ) : (
+                <img
+                  src={item.url}
+                  alt={item.title}
+                  className="w-full h-full object-cover object-top group-hover:scale-105 transition duration-300"
+                />
+              )}
+              <span
+                className={`absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-bold backdrop-blur ${
+                  item.status === 'Benchmark'
+                    ? 'bg-amber-500/90 text-slate-950'
+                    : item.status === 'Approved'
+                      ? 'bg-emerald-500/90 text-slate-950'
+                      : item.status === 'Needs Revision'
+                        ? 'bg-red-500/90 text-white'
+                        : 'bg-black/70 text-slate-200'
+                }`}
+              >
+                {item.status}
+              </span>
+            </div>
+            <div className="p-2.5 space-y-1">
+              <div className="text-xs font-semibold text-white truncate">{item.title}</div>
+              <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <span className="text-rose-300">{item.personaTag}</span>
+                <span>{item.createdAt}</span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Full-Screen Media Inspector & Picture/Video Editor Modal */}
+      {activeItem && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveItem(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+        >
+          <div className="bg-[#161922] border border-white/15 rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col lg:flex-row">
+            {/* Left Media Canvas */}
+            <div className="flex-1 bg-[#0A0C10] flex flex-col items-center justify-center p-4 min-h-[300px] relative overflow-hidden">
+              {activeItem.mediaType === 'video' ? (
+                <div className="flex flex-col items-center gap-3 w-full">
+                  <video
+                    ref={videoRef}
+                    src={activeItem.url}
+                    controls
+                    loop
+                    autoPlay
+                    playsInline
+                    className="max-h-[65vh] rounded-xl border border-white/15"
+                  />
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-slate-400">Speed:</span>
+                    {[0.5, 1, 1.5].map((sp) => (
+                      <button
+                        key={sp}
+                        onClick={() => {
+                          setVideoSpeed(sp);
+                          if (videoRef.current) videoRef.current.playbackRate = sp;
+                        }}
+                        className={`px-2 py-0.5 rounded cursor-pointer ${
+                          videoSpeed === sp
+                            ? 'bg-rose-500 text-white font-bold'
+                            : 'bg-white/10 text-slate-300'
+                        }`}
+                      >
+                        {sp}x
+                      </button>
+                    ))}
+                    <a
+                      href={activeItem.url}
+                      download
+                      className="ml-2 px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                    >
+                      ⬇ Download MP4
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-3 w-full">
+                  <div
+                    className={`overflow-hidden rounded-xl border border-white/15 flex items-center justify-center max-h-[62vh] ${
+                      cropAspect === '9:16'
+                        ? 'aspect-[9/16]'
+                        : cropAspect === '4:5'
+                          ? 'aspect-[4/5]'
+                          : cropAspect === '1:1'
+                            ? 'aspect-square'
+                            : ''
+                    }`}
+                  >
+                    <img
+                      src={activeItem.url}
+                      alt={activeItem.title}
+                      style={{
+                        filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%)`,
+                      }}
+                      className="max-h-[62vh] w-full h-full object-cover"
+                    />
+                  </div>
+                  {/* Built-in Image Adjustments */}
+                  <div className="w-full max-w-lg bg-[#161922] border border-white/10 rounded-xl p-3 space-y-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-300">Quick Studio Edit</span>
+                      <div className="flex gap-1">
+                        {(['original', '9:16', '4:5', '1:1'] as const).map((ar) => (
+                          <button
+                            key={ar}
+                            onClick={() => setCropAspect(ar)}
+                            className={`px-2 py-0.5 rounded cursor-pointer ${
+                              cropAspect === ar
+                                ? 'bg-rose-500 text-white font-bold'
+                                : 'bg-white/5 text-slate-400'
+                            }`}
+                          >
+                            {ar}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="text-slate-400">
+                        Bright ({brightness}%)
+                        <input
+                          type="range"
+                          min={60}
+                          max={140}
+                          value={brightness}
+                          onChange={(e) => setBrightness(Number(e.target.value))}
+                          className="w-full accent-rose-500"
+                        />
+                      </label>
+                      <label className="text-slate-400">
+                        Contrast ({contrast}%)
+                        <input
+                          type="range"
+                          min={60}
+                          max={140}
+                          value={contrast}
+                          onChange={(e) => setContrast(Number(e.target.value))}
+                          className="w-full accent-rose-500"
+                        />
+                      </label>
+                      <label className="text-slate-400">
+                        Color ({saturate}%)
+                        <input
+                          type="range"
+                          min={50}
+                          max={150}
+                          value={saturate}
+                          onChange={(e) => setSaturate(Number(e.target.value))}
+                          className="w-full accent-rose-500"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex justify-between pt-1">
+                      <button
+                        onClick={() => {
+                          setBrightness(100);
+                          setContrast(100);
+                          setSaturate(100);
+                          setCropAspect('original');
+                        }}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                      <button
+                        onClick={exportEditedImage}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer"
+                      >
+                        ⬇ Export Edited PNG
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Right Metadata & Director Review Rail */}
+            <div className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-white/10 p-4 overflow-y-auto space-y-3 bg-[#161922]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-300">
+                  Asset Inspector
+                </span>
+                <button
+                  onClick={() => setActiveItem(null)}
+                  className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">Title</label>
+                <input
+                  value={activeItem.title}
+                  onChange={(e) => setActiveItem({ ...activeItem, title: e.target.value })}
+                  disabled={!canEdit}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Persona</label>
+                  <input
+                    value={activeItem.personaTag}
+                    onChange={(e) => setActiveItem({ ...activeItem, personaTag: e.target.value })}
+                    disabled={!canEdit}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Review Status</label>
+                  <select
+                    value={activeItem.status}
+                    onChange={(e) =>
+                      setActiveItem({
+                        ...activeItem,
+                        status: e.target.value as MediaVaultItem['status'],
+                      })
+                    }
+                    disabled={!canEdit}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white"
+                  >
+                    <option value="Benchmark">Benchmark</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Needs Revision">Needs Revision</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] text-slate-400">ComfyUI / Visual Prompt</label>
+                  {activeItem.prompt && (
+                    <button
+                      onClick={() => {
+                        navigator.clipboard?.writeText(activeItem.prompt || '').catch(() => {});
+                        setCopiedPrompt(true);
+                        setTimeout(() => setCopiedPrompt(false), 1400);
+                      }}
+                      className="text-[10px] text-rose-300 cursor-pointer"
+                    >
+                      {copiedPrompt ? '✓ Copied' : '📋 Copy'}
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  rows={4}
+                  value={activeItem.prompt || ''}
+                  onChange={(e) => setActiveItem({ ...activeItem, prompt: e.target.value })}
+                  disabled={!canEdit}
+                  placeholder="Positive prompt / LoRA notes..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-[11px] text-slate-200 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  Director & Compliance Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={activeItem.notes || ''}
+                  onChange={(e) => setActiveItem({ ...activeItem, notes: e.target.value })}
+                  disabled={!canEdit}
+                  placeholder="e.g. Raise neckline slightly, approve for IG Reel..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-slate-200"
+                />
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                {canEdit && (
+                  <button
+                    onClick={async () => {
+                      await saveInspectorChanges();
+                      setActiveItem(null);
+                    }}
+                    className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
+                  >
+                    💾 Save Asset Notes & Status
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    onClick={() => {
+                      onStageToCalendar(activeItem);
+                      setActiveItem(null);
+                    }}
+                    className="w-full py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-semibold cursor-pointer"
+                  >
+                    📅 Stage as Calendar Post / Reel
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

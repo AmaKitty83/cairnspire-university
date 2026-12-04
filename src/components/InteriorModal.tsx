@@ -27,6 +27,7 @@ import { StocksInterior } from './interiors/StocksInterior';
 import { FinanceInterior } from './interiors/FinanceInterior';
 import { CommunicationsInterior } from './interiors/CommunicationsInterior';
 import { SocialMediaInterior, type SocialTab } from './interiors/SocialMediaInterior';
+import { SocialStudioShell } from './social-studio/SocialStudioShell';
 import { RdWorkshopInterior } from './interiors/RdWorkshopInterior';
 import { GameCenterInterior, type GameTab } from './interiors/GameCenterInterior';
 import { DepartmentHeadInbox } from './interiors/DepartmentHeadInbox';
@@ -102,6 +103,10 @@ export function InteriorModal({
   }, [building, currentRec?.repName, currentRec?.status, currentRec?.notes]);
 
   if (!building) return null;
+
+  if (building.id === 'social-media') {
+    return <SocialStudioShell role={role} userEmail={userEmail} onClose={onClose} />;
+  }
 
   const canWrite = role === 'chancellor' || role === 'university';
   const constitutionActive = isCampusConstitutionRatified(proposals);

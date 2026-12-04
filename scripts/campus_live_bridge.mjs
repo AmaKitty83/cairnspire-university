@@ -225,13 +225,16 @@ async function applyDeliverables(deptId, deliverables) {
     }
 
     if (changed) {
-      await ref.set({
-        personas,
-        contentDrafts: drafts,
-        documents: docs,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedBy: 'social-media-director',
-      });
+      await ref.set(
+        {
+          personas,
+          contentDrafts: drafts,
+          documents: docs,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: 'social-media-director',
+        },
+        { merge: true }
+      );
     }
   } else if (deptId === 'game-center') {
     if (Array.isArray(deliverables.newBd2Teams) && deliverables.newBd2Teams.length) {

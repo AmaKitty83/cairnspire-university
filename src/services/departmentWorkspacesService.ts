@@ -349,6 +349,10 @@ export interface ContentDraftItem {
   imageUrl?: string;
   videoUrl?: string;
   reelScript?: string;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  hashtags?: string;
+  directorNotes?: string;
 }
 
 export interface SocialDocItem {
@@ -359,16 +363,50 @@ export interface SocialDocItem {
   body: string;
 }
 
+export interface MediaVaultItem {
+  id: string;
+  title: string;
+  mediaType: 'image' | 'video';
+  url: string;
+  personaTag: string;
+  status: 'Benchmark' | 'Approved' | 'Draft' | 'Needs Revision';
+  prompt?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface StudioSheet {
+  id: string;
+  name: string;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface DirectorNoteItem {
+  id: string;
+  title: string;
+  body: string;
+  color: 'rose' | 'amber' | 'violet' | 'emerald' | 'slate';
+  pinned: boolean;
+  updatedAt: string;
+}
+
 export interface SocialMediaWorkspaceDoc {
   personas: SocialPersonaItem[];
   contentDrafts: ContentDraftItem[];
   documents?: SocialDocItem[];
+  vaultItems?: MediaVaultItem[];
+  sheets?: StudioSheet[];
+  notes?: DirectorNoteItem[];
 }
 
 export const INITIAL_SOCIAL_DOC: SocialMediaWorkspaceDoc = {
   personas: [],
   contentDrafts: [],
   documents: [],
+  vaultItems: [],
+  sheets: [],
+  notes: [],
 };
 
 export function subscribeSocialMediaWorkspace(
@@ -384,6 +422,9 @@ export function subscribeSocialMediaWorkspace(
         personas: Array.isArray(d.personas) ? d.personas : [],
         contentDrafts: Array.isArray(d.contentDrafts) ? d.contentDrafts : [],
         documents: Array.isArray(d.documents) ? d.documents : [],
+        vaultItems: Array.isArray(d.vaultItems) ? d.vaultItems : [],
+        sheets: Array.isArray(d.sheets) ? d.sheets : [],
+        notes: Array.isArray(d.notes) ? d.notes : [],
       });
     },
     (err) => onError?.(err)
@@ -394,12 +435,19 @@ export async function saveSocialMediaWorkspace(
   data: SocialMediaWorkspaceDoc,
   actorEmail: string
 ): Promise<void> {
-  await setDoc(doc(db, 'campus_workspaces', 'social_media_data'), {
-    ...data,
-    documents: data.documents || [],
-    updatedAt: serverTimestamp(),
-    updatedBy: cleanActor(actorEmail),
-  });
+  await setDoc(
+    doc(db, 'campus_workspaces', 'social_media_data'),
+    {
+      ...data,
+      documents: data.documents || [],
+      vaultItems: data.vaultItems || [],
+      sheets: data.sheets || [],
+      notes: data.notes || [],
+      updatedAt: serverTimestamp(),
+      updatedBy: cleanActor(actorEmail),
+    },
+    { merge: true }
+  );
 }
 
 // ============================================================================
