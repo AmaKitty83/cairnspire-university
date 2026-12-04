@@ -60,13 +60,16 @@ const DEPT_CONFIG = {
   },
   'social-media': {
     name: 'Social Media',
-    head: { name: 'Faye', role: 'Agency Director (Dept. Head)' },
+    head: { name: 'Faye', role: 'Showrunner (Orchestrator & Dept. Head — Div 1)' },
     team: [
-      { name: 'Persona Architect', role: 'Persona Architect & Lore Writer', mandate: 'Builds distinct, consistent voices, backstories, and content pillars for each AI persona.' },
-      { name: 'Visual Producer', role: 'Visual & Avatar Producer', mandate: 'Creates persona visuals and social assets via local RTX 5090 ComfyUI pipelines under Article V.' },
-      { name: 'Trix', role: 'Content & Copy Producer', mandate: 'Drafts captions, short-form scripts, and scheduled posts matching each persona voice.' },
-      { name: 'Community Manager', role: 'Community & Engagement Manager', mandate: 'Prepares audience reply drafts and moderation filters — never contacts minors or shares private family info.' },
-      { name: 'Analytics Strategist', role: 'Analytics & Growth Strategist', mandate: 'Reviews post performance, retention trends, and posting cadence adjustments.' },
+      { name: 'Vera', role: 'Div 2 · Persona & Lore Architect', mandate: 'Maintains Character Bibles (speech patterns, pet names for Master, quirks), translates BD2 lore into modern e-girl scenarios, and calibrates voice.' },
+      { name: 'Trix', role: 'Div 2 · Trend & Scriptwriter', mandate: 'Adapts viral IG Reels formats (GRWM, POV, day-in-the-life), scripts 3-second hooks & loopable endings, and outlines shot-by-shot scene breakdowns.' },
+      { name: 'Sable', role: 'Div 3 · Art Director (Prompt & Style Engineer)', mandate: 'Translates shot lists into detailed ComfyUI positive/negative prompts, LoRA weights, lighting, modern room continuity, and subtle I2V motion cues.' },
+      { name: 'Rory', role: 'Div 3 · Media Pipeline Technician (ComfyUI / Video)', mandate: 'Executes local RTX 5090 ComfyUI batch image & Wan 2.2 I2V video rendering, upscaling, 9:16 cropping, and audio-visual assembly.' },
+      { name: 'Cleo', role: 'Div 4 · Niche & Persona Strategist', mandate: 'Maps high-engagement relationship sub-niches per archetype, evaluates BD2 roster casting without overlap, and supplies positioning angle briefs.' },
+      { name: 'Milo', role: 'Div 4 · Social SEO & Distribution Specialist', mandate: 'Crafts keyword-rich IG captions, hooks, alt-text, rotating non-banned hashtags, rising audio tracks, and funnel/boost analytics (Article II ! Permit for any spend).' },
+      { name: 'Juno', role: 'Div 4 · Compliance & Safety Reviewer', mandate: 'Audits visuals, captions, and tags against Instagram Community Guidelines, shadowban thresholds, and BD2 Fan/Parody + No-Merch TOS before Amarette review.' },
+      { name: 'Nori', role: 'Div 4 · Community & Engagement Agent', mandate: 'Manages in-character comment/story replies (Master dynamic), fan retention, recurring fan request summaries, and escalates sensitive/high-value messages to Amarette.' },
     ],
   },
   'childrens-books': {
@@ -116,7 +119,7 @@ async function callLLM(systemPrompt, userPrompt) {
 
   // Default: Google Gemini REST API with 25s timeout & automatic fallback across fast Flash models
   const candidates = Array.from(
-    new Set(['gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', GEMINI_MODEL])
+    new Set(['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', GEMINI_MODEL])
   );
   let lastErr = null;
   for (const modelName of candidates) {
@@ -391,26 +394,29 @@ Return strict JSON ONLY with keys:
       updatedBy: cfg.head.name,
     });
 
-    // Stage 2: Live Department Huddle & Specialist Execution
+    // Stage 2: Live Department Huddle & Specialist Execution (up to 8 specialists, run in parallel for fast ~5s huddles!)
     const assignments = Array.isArray(headPlan.huddleAssignments)
-      ? headPlan.huddleAssignments.slice(0, 6)
+      ? headPlan.huddleAssignments.slice(0, 8)
       : [];
     if (headPlan.needsDelegation && assignments.length > 0) {
       const completedSummaries = [];
-      for (const asgn of assignments) {
-        const nowIso = new Date().toISOString();
+      const baseTs = Date.now();
+      assignments.forEach((asgn, idx) => {
         huddleLogs.unshift({
-          id: `hud_${Date.now().toString(36)}_d`,
+          id: `hud_${(baseTs + idx).toString(36)}_d`,
           topic: String(headPlan.topic || 'Team Huddle'),
-          createdAtIso: nowIso,
+          createdAtIso: new Date().toISOString(),
           speakerName: cfg.head.name,
           speakerRole: cfg.head.role,
           targetName: String(asgn.assigneeName || 'Specialist'),
           message: String(asgn.instruction || ''),
           status: 'delegated',
         });
+      });
 
-        const agentSystem = `You are ${asgn.assigneeName} (${asgn.assigneeRole}) inside ${cfg.name} at Cairnspire University.
+      const specialistResults = await Promise.all(
+        assignments.map(async (asgn) => {
+          const agentSystem = `You are ${asgn.assigneeName} (${asgn.assigneeRole}) inside ${cfg.name} at Cairnspire University.
 Complete the delegated task concisely following the Campus Constitution (zero public posting, zero purchases, Instagram-TOS-safe zero-nudity fan/parody content for Social Media, Parents-Only separation for BD2).
 Return strict JSON ONLY:
 {
@@ -423,21 +429,37 @@ Return strict JSON ONLY:
     "newFamilyGames": []
   }
 }`;
-        const agentRaw = await callLLM(
-          agentSystem,
-          `Chancellor request: ${userMsg.text}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`
-        );
-        const agentOut = safeParseJson(agentRaw, {
-          agentReply: 'Task noted and drafted for review.',
-          actionTaken: 'Prepared draft notes',
-          deliverables: {},
-        });
+          try {
+            const agentRaw = await callLLM(
+              agentSystem,
+              `Chancellor request: ${userMsg.text}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`
+            );
+            const agentOut = safeParseJson(agentRaw, {
+              agentReply: 'Task noted and drafted for review.',
+              actionTaken: 'Prepared draft notes',
+              deliverables: {},
+            });
+            return { asgn, agentOut };
+          } catch (err) {
+            return {
+              asgn,
+              agentOut: {
+                agentReply: `Logged assignment and standing by (transient LLM error: ${String(err?.message || err).slice(0, 80)}).`,
+                actionTaken: 'Queued for retry',
+                deliverables: {},
+              },
+            };
+          }
+        })
+      );
 
+      for (let i = 0; i < specialistResults.length; i++) {
+        const { asgn, agentOut } = specialistResults[i];
         const appliedNotes = await applyDeliverables(deptId, agentOut.deliverables);
         const actionLine = [agentOut.actionTaken, ...appliedNotes].filter(Boolean).join(' · ');
 
         huddleLogs.unshift({
-          id: `hud_${Date.now().toString(36)}_r`,
+          id: `hud_${(Date.now() + i).toString(36)}_r`,
           topic: String(headPlan.topic || 'Team Huddle'),
           createdAtIso: new Date().toISOString(),
           speakerName: String(asgn.assigneeName || 'Specialist'),

@@ -403,11 +403,14 @@ export function InteriorModal({
                     };
                   }
                 } else if (building.id === 'social-media') {
-                  const target: SocialTab = zl.includes('persona')
-                    ? 'personas'
-                    : zl.includes('calendar') || zl.includes('draft')
-                      ? 'calendar'
-                      : 'agency';
+                  const target: SocialTab =
+                    zl.includes('creative') || zl.includes('lore') || zl.includes('persona')
+                      ? 'personas'
+                      : zl.includes('visual') || zl.includes('calendar') || zl.includes('draft')
+                        ? 'calendar'
+                        : zl.includes('growth') || zl.includes('safety') || zl.includes('doc')
+                          ? 'docs'
+                          : 'agency';
                   onZoneClick = () => {
                     setSmTabReq({ tab: target, nonce: Date.now() });
                     bodyScrollRef.current?.scrollTo({ top: 180, behavior: 'smooth' });

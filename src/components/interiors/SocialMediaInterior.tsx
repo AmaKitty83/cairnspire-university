@@ -111,7 +111,7 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
             tab === 'agency' ? 'bg-[#362316] text-[#fbe8b5]' : 'bg-[#f4e4c1] text-[#4a2b0f]'
           }`}
         >
-          🤖 6-Agent Roster
+          🤖 9-Agent Studio (4 Divisions)
         </button>
       </div>
 
@@ -546,12 +546,45 @@ export function SocialMediaInterior({ role, userEmail, requestedTab }: SocialMed
         </div>
       )}
 
-      {/* TAB 4: ROSTER */}
+      {/* TAB 4: 4-DIVISION 9-AGENT ROSTER & ORG CHART */}
       {tab === 'agency' && (
-        <OfflineRosterPanel
-          deptId="social-media"
-          heading="🤖 6-Agent Social Media Company Roster"
-        />
+        <div className="space-y-3">
+          <div className="p-3 rounded-xl bg-[#2b1d13] text-[#fbe8b5] border border-[#a87e45] space-y-2.5">
+            <div className="text-center space-y-1">
+              <div className="inline-block px-3 py-1 rounded-lg bg-[#4e3523] border border-[#cfa96e] font-bold text-xs">
+                👑 Executive Producer: Chancellor Amarette
+              </div>
+              <div className="text-[#cfa96e] text-xs">↓</div>
+              <div className="inline-block px-3 py-1 rounded-lg bg-[#3e2919] border border-[#d4a45a] font-bold text-xs">
+                1. Showrunner / Orchestrator — Faye (Div 1 · Executive Management)
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+              <div className="p-2 rounded-lg bg-[#3b2718] border border-[#a87e45]/60">
+                <div className="font-bold text-[#ffd166] mb-1">Div 2 · Creative &amp; Lore</div>
+                <div>2. Persona &amp; Lore Architect (Vera)</div>
+                <div>3. Trend &amp; Scriptwriter (Trix)</div>
+              </div>
+              <div className="p-2 rounded-lg bg-[#3b2718] border border-[#a87e45]/60">
+                <div className="font-bold text-[#ffd166] mb-1">Div 3 · Visual Production</div>
+                <div>4. Art Director / Prompt Eng. (Sable)</div>
+                <div>5. Media Pipeline Tech / ComfyUI (Rory)</div>
+              </div>
+              <div className="p-2 rounded-lg bg-[#3b2718] border border-[#a87e45]/60">
+                <div className="font-bold text-[#ffd166] mb-1">Div 4 · Growth, Safety &amp; Community</div>
+                <div>6. Niche &amp; Persona Strategist (Cleo)</div>
+                <div>7. Social SEO &amp; Distribution (Milo)</div>
+                <div>8. Compliance &amp; Safety Reviewer (Juno)</div>
+                <div>9. Community &amp; Engagement (Nori)</div>
+              </div>
+            </div>
+          </div>
+
+          <OfflineRosterPanel
+            deptId="social-media"
+            heading="🤖 9-Agent Social Media Production Company (4 Divisions)"
+          />
+        </div>
       )}
 
       {/* FULL-SIZE IMAGE / VIDEO LIGHTBOX */}
