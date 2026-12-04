@@ -30,9 +30,9 @@ const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   },
   {
     id: 'builtin_palette_bible_v5',
-    title: 'Palette — Bible Portrait v6 (Artist Loft)',
+    title: 'Palette — Bible Portrait v7 (Shattered Dream / Violet)',
     mediaType: 'image',
-    url: '/assets/social-media/palette-bible-v5.png?v=6',
+    url: '/assets/social-media/palette-bible-v5.png?v=7',
     personaTag: 'Palette',
     status: 'Approved',
     createdAt: '2026-12-03',
@@ -48,9 +48,9 @@ const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   },
   {
     id: 'builtin_nebris_bible_v5',
-    title: 'Nebris — Bible Portrait v5 (Sunset Resort)',
+    title: 'Nebris — Bible Portrait v7 (Labyrinth / Sunset)',
     mediaType: 'image',
-    url: '/assets/social-media/nebris-bible-v5.png?v=5',
+    url: '/assets/social-media/nebris-bible-v5.png?v=7',
     personaTag: 'Nebris',
     status: 'Approved',
     createdAt: '2026-12-03',
