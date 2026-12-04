@@ -52,9 +52,9 @@ const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   },
   {
     id: 'builtin_op_christmas_palette',
-    title: 'Operation Christmas Palette — Snowflake Wand Portrait',
+    title: 'Operation Christmas Palette — Snowflake Wand Portrait (v2)',
     mediaType: 'image',
-    url: '/assets/social-media/op-christmas-palette.png?v=1',
+    url: '/assets/social-media/op-christmas-palette.png?v=2',
     personaTag: 'Palette',
     status: 'Approved',
     notes: 'Operation Christmas 3.5th Anniversary holiday portrait.',
