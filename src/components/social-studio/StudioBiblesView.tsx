@@ -12,7 +12,7 @@ const DEFAULT_AVATARS = [
   { label: 'Justia (Bible v5)', url: '/assets/social-media/justia-bible-v5.png?v=5' },
   { label: 'Justia (Approved Bakery)', url: '/assets/social-media/justia-bakery-approved.jpg' },
   { label: 'Mamonir (Bible v5)', url: '/assets/social-media/mamonir-bible-v5.png?v=5' },
-  { label: 'Palette (Bible v5)', url: '/assets/social-media/palette-bible-v5.png?v=5' },
+  { label: 'Palette (Bible v6)', url: '/assets/social-media/palette-bible-v5.png?v=6' },
   { label: 'Eclipse (Bible v5)', url: '/assets/social-media/eclipse-bible-v5.png?v=5' },
   { label: 'Nebris (Bible v5)', url: '/assets/social-media/nebris-bible-v5.png?v=5' },
   { label: 'Morpeah (Bible v5)', url: '/assets/social-media/morpeah-bible-v5.png?v=5' },

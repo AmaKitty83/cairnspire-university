@@ -30,9 +30,9 @@ const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   },
   {
     id: 'builtin_palette_bible_v5',
-    title: 'Palette — Bible Portrait v5 (Artist Loft)',
+    title: 'Palette — Bible Portrait v6 (Artist Loft)',
     mediaType: 'image',
-    url: '/assets/social-media/palette-bible-v5.png?v=5',
+    url: '/assets/social-media/palette-bible-v5.png?v=6',
     personaTag: 'Palette',
     status: 'Approved',
     createdAt: '2026-12-03',
