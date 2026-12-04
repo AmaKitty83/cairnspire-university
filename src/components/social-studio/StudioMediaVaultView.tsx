@@ -11,6 +11,16 @@ interface StudioMediaVaultViewProps {
 
 const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
+    id: 'builtin_justia_post1_debut',
+    title: 'Justia Post 1 — Nervous Kitchen Debut (Spatula Pose)',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-post1-debut.png?v=1',
+    personaTag: 'Justia',
+    status: 'Approved',
+    notes: 'Post 1 of the Justia 10-Post Rollout (WAI v17 + browndust_wai_v9 0.9 + 4-ref IP-Adapter PLUS FACE).',
+    createdAt: '2026-12-04',
+  },
+  {
     id: 'builtin_olivier_true_v8_modern',
     title: 'Olivier — True Modern Dusk Benchmark (Bible v8)',
     mediaType: 'image',

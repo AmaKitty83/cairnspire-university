@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+
+const COMFY_BASE = (process.env.COMFYUI_BASE_URL || 'http://192.168.1.128:8188').replace(/\/+$/, '');
+const STUDIO_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'social-media');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -224,6 +228,137 @@ async function isDeptDetained(deptId) {
   return !snap.empty;
 }
 
+function pngToCompactJpegDataUrl(pngPath) {
+  try {
+    const ps = `
+Add-Type -AssemblyName System.Drawing
+$img = [System.Drawing.Image]::FromFile('${pngPath.replace(/'/g, "''")}')
+$maxW = 640
+$scale = [Math]::Min(1.0, $maxW / $img.Width)
+$w = [int]($img.Width * $scale)
+$h = [int]($img.Height * $scale)
+$bmp = New-Object System.Drawing.Bitmap($w, $h)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$g.DrawImage($img, 0, 0, $w, $h)
+$ms = New-Object System.IO.MemoryStream
+$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
+$ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
+$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]78)
+$bmp.Save($ms, $codec, $ep)
+[Convert]::ToBase64String($ms.ToArray())
+$g.Dispose(); $bmp.Dispose(); $img.Dispose(); $ms.Dispose()
+`;
+    const b64 = execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], {
+      encoding: 'utf8',
+      timeout: 15000,
+    }).trim();
+    if (b64 && b64.length > 100 && b64.length < 220000) {
+      return `data:image/jpeg;base64,${b64}`;
+    }
+  } catch (err) {
+    console.warn('[ComfyUI JPEG preview]', err.message);
+  }
+  return null;
+}
+
+const COMFY_REF_SETS = {
+  justia: ['justia_reg_1.jpg', 'justia_reg_2.jpg', 'justia_reg_3.jpg', 'justia_reg_4.jpg'],
+  sacred: ['justia_sac_1.jpg', 'justia_sac_2.jpg', 'justia_sac_3.jpg', 'justia_sac_4.jpg'],
+  olivier: ['olivier_ref_1.jpg', 'olivier_ref_2.jpg', 'olivier_ref_3.jpg', 'olivier_ref_4.jpg'],
+  palette: ['pal_ref_1.jpg', 'pal_ref_2.jpg', 'pal_ref_3.jpg', 'pal_ref_4.jpg'],
+};
+
+async function renderOnComfyUI({ title, personaTag, positivePrompt, negativePrompt }) {
+  const tagLower = String(personaTag || '').toLowerCase();
+  const refs = tagLower.includes('sacred')
+    ? COMFY_REF_SETS.sacred
+    : tagLower.includes('justia')
+      ? COMFY_REF_SETS.justia
+      : tagLower.includes('olivier')
+        ? COMFY_REF_SETS.olivier
+        : tagLower.includes('palette')
+          ? COMFY_REF_SETS.palette
+          : null;
+
+  const baseNeg =
+    'ram horns, curved horns, large horns, demon horns, animal ears, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, blurry, nsfw, nude, naked, nipples, explicit, genitalia, underwear, deformed, 3d, photorealistic, loli, child';
+  const fullNeg = negativePrompt ? `${baseNeg}, ${negativePrompt}` : baseNeg;
+  const fullPos = `masterpiece, best quality, newest, absurdres, ${String(positivePrompt || '').trim()}`;
+
+  let prompt;
+  let saveNodeId;
+  if (refs) {
+    saveNodeId = '17';
+    prompt = {
+      '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'SDXL/WAI-Nsfw-Illustrious-17.safetensors' } },
+      '2': { class_type: 'LoraLoader', inputs: { model: ['1', 0], clip: ['1', 1], lora_name: 'browndust_wai_v9.safetensors', strength_model: 0.9, strength_clip: 0.9 } },
+      '3': { class_type: 'IPAdapterUnifiedLoader', inputs: { model: ['2', 0], preset: 'PLUS FACE (portraits)' } },
+      '4': { class_type: 'LoadImage', inputs: { image: refs[0] } },
+      '5': { class_type: 'LoadImage', inputs: { image: refs[1] } },
+      '6': { class_type: 'LoadImage', inputs: { image: refs[2] } },
+      '7': { class_type: 'LoadImage', inputs: { image: refs[3] } },
+      '8': { class_type: 'ImageBatch', inputs: { image1: ['4', 0], image2: ['5', 0] } },
+      '9': { class_type: 'ImageBatch', inputs: { image1: ['8', 0], image2: ['6', 0] } },
+      '10': { class_type: 'ImageBatch', inputs: { image1: ['9', 0], image2: ['7', 0] } },
+      '11': { class_type: 'IPAdapterAdvanced', inputs: { model: ['3', 0], ipadapter: ['3', 1], image: ['10', 0], weight: 0.68, weight_type: 'ease in-out', combine_embeds: 'average', start_at: 0.0, end_at: 0.85, embeds_scaling: 'V only' } },
+      '12': { class_type: 'EmptyLatentImage', inputs: { batch_size: 1, height: 1216, width: 832 } },
+      '13': { class_type: 'CLIPTextEncode', inputs: { clip: ['2', 1], text: fullPos } },
+      '14': { class_type: 'CLIPTextEncode', inputs: { clip: ['2', 1], text: fullNeg } },
+      '15': { class_type: 'KSampler', inputs: { cfg: 6.0, denoise: 1, latent_image: ['12', 0], model: ['11', 0], negative: ['14', 0], positive: ['13', 0], sampler_name: 'euler_ancestral', scheduler: 'normal', seed: Math.floor(Math.random() * 1e9), steps: 28 } },
+      '16': { class_type: 'VAEDecode', inputs: { samples: ['15', 0], vae: ['1', 2] } },
+      '17': { class_type: 'SaveImage', inputs: { filename_prefix: 'rory_studio', images: ['16', 0] } },
+    };
+  } else {
+    saveNodeId = '8';
+    prompt = {
+      '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'SDXL/WAI-Nsfw-Illustrious-17.safetensors' } },
+      '2': { class_type: 'LoraLoader', inputs: { model: ['1', 0], clip: ['1', 1], lora_name: 'browndust_wai_v9.safetensors', strength_model: 0.9, strength_clip: 0.9 } },
+      '3': { class_type: 'EmptyLatentImage', inputs: { batch_size: 1, height: 1216, width: 832 } },
+      '4': { class_type: 'CLIPTextEncode', inputs: { clip: ['2', 1], text: fullPos } },
+      '5': { class_type: 'CLIPTextEncode', inputs: { clip: ['2', 1], text: fullNeg } },
+      '6': { class_type: 'KSampler', inputs: { cfg: 6.0, denoise: 1, latent_image: ['3', 0], model: ['2', 0], negative: ['5', 0], positive: ['4', 0], sampler_name: 'euler_ancestral', scheduler: 'normal', seed: Math.floor(Math.random() * 1e9), steps: 28 } },
+      '7': { class_type: 'VAEDecode', inputs: { samples: ['6', 0], vae: ['1', 2] } },
+      '8': { class_type: 'SaveImage', inputs: { filename_prefix: 'rory_studio', images: ['7', 0] } },
+    };
+  }
+
+  const qRes = await fetch(`${COMFY_BASE}/prompt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ prompt }),
+  });
+  if (!qRes.ok) throw new Error(`ComfyUI queue HTTP ${qRes.status}`);
+  const { prompt_id } = await qRes.json();
+
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 1200));
+    const h = await (await fetch(`${COMFY_BASE}/history/${prompt_id}`)).json();
+    const img = h[prompt_id]?.outputs?.[saveNodeId]?.images?.[0];
+    if (img) {
+      const viewUrl = `${COMFY_BASE}/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || '')}&type=${encodeURIComponent(img.type || 'output')}`;
+      const buf = Buffer.from(await (await fetch(viewUrl)).arrayBuffer());
+      const id = `rory_${Date.now().toString(36)}`;
+      const localPath = path.join(STUDIO_ASSETS_DIR, `${id}.png`);
+      fs.writeFileSync(localPath, buf);
+      const dataUrl = pngToCompactJpegDataUrl(localPath);
+      return {
+        id,
+        title: String(title || 'Rory RTX 5090 Render'),
+        mediaType: 'image',
+        url: dataUrl || `/assets/social-media/${id}.png`,
+        personaTag: String(personaTag || 'Justia'),
+        status: 'Draft',
+        prompt: fullPos,
+        notes: `Rendered live by Rory on RTX 5090 (WAI v17 + browndust_wai_v9${refs ? ' + 4-ref IP-Adapter PLUS FACE' : ''}). Full PNG saved locally: ${id}.png`,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+    }
+  }
+  throw new Error('ComfyUI render timed out');
+}
+
 async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
   if (!deliverables || typeof deliverables !== 'object') return [];
   const applied = [];
@@ -233,13 +368,52 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
     const snap = await ref.get();
     const cur = snap.exists
       ? snap.data()
-      : { personas: [], contentDrafts: [], documents: [], notes: [] };
+      : { personas: [], contentDrafts: [], documents: [], notes: [], vaultItems: [] };
     let changed = false;
 
     const personas = Array.isArray(cur.personas) ? [...cur.personas] : [];
     const drafts = Array.isArray(cur.contentDrafts) ? [...cur.contentDrafts] : [];
     const docs = Array.isArray(cur.documents) ? [...cur.documents] : [];
     const notes = Array.isArray(cur.notes) ? [...cur.notes] : [];
+    const vaultItems = Array.isArray(cur.vaultItems) ? [...cur.vaultItems] : [];
+
+    // Real RTX 5090 ComfyUI renders triggered by Rory!
+    if (Array.isArray(deliverables.comfyRenders) && deliverables.comfyRenders.length) {
+      let renderedCount = 0;
+      const renderedTitles = [];
+      for (const job of deliverables.comfyRenders.slice(0, 3)) {
+        if (!job?.positivePrompt) continue;
+        try {
+          console.log(`[ComfyUI] ${authorName} rendering "${job.title || 'asset'}" on RTX 5090...`);
+          const item = await renderOnComfyUI(job);
+          vaultItems.unshift(item);
+          // Keep at most 6 inline dataURLs in Firestore doc to stay well under 1MB limit
+          let inlineCount = 0;
+          for (let k = 0; k < vaultItems.length; k++) {
+            if (String(vaultItems[k]?.url || '').startsWith('data:image/')) {
+              inlineCount++;
+              if (inlineCount > 6) {
+                vaultItems[k] = {
+                  ...vaultItems[k],
+                  url: `/assets/social-media/${vaultItems[k].id}.png`,
+                };
+              }
+            }
+          }
+          renderedCount++;
+          renderedTitles.push(item.title);
+          changed = true;
+        } catch (err) {
+          console.warn(`[ComfyUI] Render failed:`, err.message);
+          applied.push(`ComfyUI render failed (${err.message})`);
+        }
+      }
+      if (renderedCount > 0) {
+        applied.push(
+          `Rendered ${renderedCount} image(s) on RTX 5090 & saved to 🖼️ Digital Media Vault: ${renderedTitles.join(', ')}`
+        );
+      }
+    }
 
     if (Array.isArray(deliverables.newDrafts) && deliverables.newDrafts.length) {
       let savedDrafts = 0;
@@ -328,6 +502,7 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
           contentDrafts: drafts,
           documents: docs,
           notes,
+          vaultItems,
           updatedAt: FieldValue.serverTimestamp(),
           updatedBy: authorName || 'social-media-director',
         },
@@ -547,6 +722,7 @@ ARTICLE IV (RADICAL HONESTY):
 - To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
 - To save a real post/Reel draft in 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Reel", "caption": "...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
 - To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
+- LIVE RTX 5090 COMFYUI RENDERING (RORY): If you are Rory (Media Pipeline Technician) and asked to render an Instagram image, put { "title": "...", "personaTag": "Justia" | "Sacred Justia" | "Olivier" | "Palette" | "Mamonir", "positivePrompt": "detailed anime scene description (NEVER include the word horns for Justia)", "negativePrompt": "" } inside deliverables.comfyRenders — the bridge will ACTUALLY render it live on Ray's RTX 5090 using WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE and drop it straight into 🖼️ Digital Media Vault!
 - Everything you save is 100% visible to Director Amarette — never hide files from her.${liveStudioContext}
 Return strict JSON ONLY:
 {
@@ -556,6 +732,7 @@ Return strict JSON ONLY:
     "newDrafts": [],
     "newDocs": [],
     "newNotes": [],
+    "comfyRenders": [],
     "newBd2Teams": [],
     "newFamilyGames": []
   }
