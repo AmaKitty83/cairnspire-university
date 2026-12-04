@@ -11,6 +11,26 @@ interface StudioMediaVaultViewProps {
 
 const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
+    id: 'builtin_justia_true_v8_regular',
+    title: 'Justia (Regular) — Bakery & Cooking Benchmark (v8)',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-bible-v8-regular.png?v=8',
+    personaTag: 'Justia',
+    status: 'Benchmark',
+    notes: 'Regular Justia (short bob) benchmark via WAI v17 + browndust_wai_v9 (0.9) + 4-ref IP-Adapter PLUS FACE.',
+    createdAt: '2026-12-04',
+  },
+  {
+    id: 'builtin_justia_true_v8_sacred',
+    title: 'Sacred Justia — Long Hair Tea & Pastries Benchmark (v8)',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-bible-v8-sacred.png?v=8',
+    personaTag: 'Justia',
+    status: 'Benchmark',
+    notes: 'Sacred Justia (long champagne-blonde hair) benchmark via WAI v17 + browndust_wai_v9 (0.9) + 4-ref IP-Adapter PLUS FACE.',
+    createdAt: '2026-12-04',
+  },
+  {
     id: 'builtin_palette_true_v8_bedroom',
     title: 'Palette — True Anxious-Manic Bedroom Artist (Bible v8)',
     mediaType: 'image',
