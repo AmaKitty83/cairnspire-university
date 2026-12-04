@@ -57,9 +57,9 @@ const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   },
   {
     id: 'builtin_morpeah_bible_v5',
-    title: 'Morpeah — Bible Portrait v5 (Moonlit Terrace)',
+    title: 'Morpeah — Bible Portrait v7 (Apostle Terrace)',
     mediaType: 'image',
-    url: '/assets/social-media/morpeah-bible-v5.png?v=5',
+    url: '/assets/social-media/morpeah-bible-v5.png?v=7',
     personaTag: 'Morpeah',
     status: 'Approved',
     createdAt: '2026-12-03',

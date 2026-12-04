@@ -15,7 +15,7 @@ const DEFAULT_AVATARS = [
   { label: 'Palette (Bible v7)', url: '/assets/social-media/palette-bible-v5.png?v=7' },
   { label: 'Eclipse (Bible v5)', url: '/assets/social-media/eclipse-bible-v5.png?v=5' },
   { label: 'Nebris (Bible v7)', url: '/assets/social-media/nebris-bible-v5.png?v=7' },
-  { label: 'Morpeah (Bible v5)', url: '/assets/social-media/morpeah-bible-v5.png?v=5' },
+  { label: 'Morpeah (Bible v7)', url: '/assets/social-media/morpeah-bible-v5.png?v=7' },
 ];
 
 export function StudioBiblesView({
