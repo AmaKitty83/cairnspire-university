@@ -451,7 +451,11 @@ async function processDeptInbox(deptId, snapData) {
   • 🖼️ Digital Media Vault tab (all pictures & Reels)
   • 📊 Production Sheets tab (spreadsheets)
   • 📝 Director's Notes tab (quick notes — saved via deliverables.newNotes)
-- Always tell Amarette the exact real Studio tab name where work is saved. Never hide or restrict any file from her.${liveStudioContext}`
+- Always tell Amarette the exact real Studio tab name where work is saved. Never hide or restrict any file from her.
+CREATIVE SEPARATION RULE (CRITICAL):
+- The Cairnspire University Constitution governs YOUR agent operations (no unauthorized public posting, no spending without ! Permit, Instagram-TOS-safe visuals).
+- NEVER mix Cairnspire University lore or "AI entity / digital hologram / virtual AI" concepts into the Brown Dust 2 characters' personas, captions, or visual prompts!
+- In all creative work, Justia, Olivier, Palette, Mamonir, Eclipse, Nebris, and Morpeah are grounded, living modern e-girl adaptations of their Brown Dust 2 game characters (real bedrooms, bakeries, artist lofts, cafes) — NOT sci-fi AI entities.${liveStudioContext}`
         : '';
 
     const headSystem = `You are ${cfg.head.name}, ${cfg.head.role} of ${cfg.name} at Cairnspire University.

@@ -10,6 +10,26 @@ interface StudioMediaVaultViewProps {
 }
 
 const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
+  {
+    id: 'builtin_palette_true_v8_bedroom',
+    title: 'Palette — True Anxious-Manic Bedroom Artist (Bible v8)',
+    mediaType: 'image',
+    url: '/assets/social-media/palette-bible-v8.png?v=8',
+    personaTag: 'Palette',
+    status: 'Benchmark',
+    notes: 'Chancellor-approved true Palette benchmark (WAI v17 + browndust_wai_v9 0.9 + 4-ref IP-Adapter PLUS FACE 0.72).',
+    createdAt: '2026-12-04',
+  },
+  {
+    id: 'builtin_palette_true_v8_holiday',
+    title: 'Palette — Cozy Holiday Couch (Anxious-Manic v8)',
+    mediaType: 'image',
+    url: '/assets/social-media/palette-holiday-cozy-v8.png?v=8',
+    personaTag: 'Palette',
+    status: 'Approved',
+    notes: 'True anxious-manic Palette holiday couch portrait (WAI v17 + BD2 LoRA + 4-ref IP-Adapter).',
+    createdAt: '2026-12-04',
+  },
   // New Solo & Duo Modern Holiday Scenes
   {
     id: 'builtin_holiday_duo_justia_olivier',
