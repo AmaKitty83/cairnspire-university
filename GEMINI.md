@@ -17,3 +17,27 @@ All AI agents working inside **Cairnspire University** are bound by the ratified
      - **Active Halls (8 Halls · 37 Agents):** **Town Hall** (3), **Campus Watch / Police Station** (5), **Courthouse** (10), **Commons Square** (Lark · 1), plus **Wave 1** authorized by Chancellor Amarette: **Home & Garden** (`Pip` · 1, strict Family Sanctuary isolation), **Children’s Books / Bramblewood Publishing Co.** (`Hazel Quill` + 8 specialists · 9, Article VII child safety & 4-stage Amarette gate), **AIR** (`Mina`, `Zeph`, `Orin`, `Kestrel` · 4, local RTX 5090 priority & Cost Watchdog), and **R&D Workshop** (`Tink`, `Lyra`, `Bex`, `Jett` · 4, strict sandbox isolation).
      - **Standby Halls Awaiting Next Wave (6 Departments):** **School of Health**, **Geology**, **Social Media**, **Finance**, **Stocks** (requires dedicated Two-Gate **Stocks Charter** before live MCP execution), and **Communications** remain on Standby until Chancellor Amarette directs their onboarding wave.
      - All external actions remain gated by Article II `!` Permits (24h default TTL), all conduct logs emit email-free display-name Cairns restricted to operators, and any runaway loop is halted immediately by Briggs (`detainments`) with a 24h Civil & Criminal Court review SLA.
+
+
+---
+
+# Project Rules & Token Conservation Protocol
+
+## 1. Output & Response Style (Strict Token Economy)
+- **Zero Filler:** Never output greetings, acknowledgments, apologies, or closing summaries. Start directly with the action or code.
+- **Minimal Diffs Only:** Never rewrite or output an entire file unless creating a brand-new file. Use concise search/replace blocks or unified diffs showing only changed lines plus 2–3 lines of surrounding context.
+- **Concise Explanations:** Limit explanations to 1–2 short bullet points only when explaining a breaking change or Firestore schema update.
+
+## 2. File Reading & Context Boundaries
+- **Targeted Reads:** Only read files explicitly mentioned in the prompt or directly imported by the target component. Never scan or index the entire workspace unless explicitly instructed.
+- **Department Isolation:** This project is structured as a modular digital campus (separate buildings/departments). When editing one department (e.g., `SocialMediaStudio`), do not read or modify unrelated department directories unless shared global state requires it.
+- **Ignore Generated & Asset Files:** Never read `node_modules/`, build outputs, lockfiles, local ComfyUI workflow JSON dumps, or raw image assets unless specifically asked.
+
+## 3. Architecture & Stack Guardrails
+- **Database (Firestore):** All state changes, job queues, and image generation triggers route through the existing Firestore plugin/listeners. Do not introduce redundant state managers or direct local API polling from the frontend.
+- **Local Media Pipeline (ComfyUI + Ollama):** Image generation is handled asynchronously via Firestore job documents picked up by the local ComfyUI/Ollama worker. Keep frontend studio components decoupled from local hardware endpoints.
+- **Preserve Existing Patterns:** Match existing TypeScript/JavaScript conventions, styling, and Firestore collection schemas without refactoring untouched code.
+
+## 4. Execution & Verification
+- **Ask Before Broad Refactors:** If a fix requires touching more than 3 files or altering a Firestore collection schema, list the proposed file paths in 3 lines or fewer and wait for confirmation before editing.
+- **No Unsolicited Tests:** Do not generate unit test files or verbose console logging unless explicitly requested.

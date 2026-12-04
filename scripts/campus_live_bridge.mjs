@@ -184,7 +184,7 @@ async function getSocialMediaLiveContext() {
       .slice(0, 15)
       .map(
         (x) =>
-          `- ${x.personaName} | ${x.platform} | ${x.scheduledDate || 'unscheduled'} | ${x.status}${x.videoUrl ? ' [VIDEO REEL]' : ''}`
+          `- [id: ${x.id}] ${x.personaName} | ${x.platform} | ${x.status} | hook: "${(x.hook || '').slice(0, 50)}" | caption: "${(x.caption || '').slice(0, 90)}"${x.imageUrl ? ` | img: ${x.imageUrl}` : ''}${x.videoUrl ? ' [VIDEO REEL]' : ''}`
       );
     const notes = (Array.isArray(d.notes) ? d.notes : [])
       .slice(0, 10)
@@ -412,6 +412,38 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
         applied.push(
           `Rendered ${renderedCount} image(s) on RTX 5090 & saved to 🖼️ Digital Media Vault: ${renderedTitles.join(', ')}`
         );
+      }
+    }
+
+    if (Array.isArray(deliverables.updateDrafts) && deliverables.updateDrafts.length) {
+      let updatedDrafts = 0;
+      for (const u of deliverables.updateDrafts.slice(0, 10)) {
+        if (!u || typeof u !== 'object') continue;
+        const targetIdx = u.id
+          ? drafts.findIndex((x) => x.id === String(u.id))
+          : u.personaName
+            ? drafts.findIndex(
+                (x) => String(x.personaName || '').toLowerCase() === String(u.personaName).toLowerCase()
+              )
+            : -1;
+        if (targetIdx < 0) continue;
+        const cur = drafts[targetIdx];
+        const next = { ...cur };
+        if (u.hook !== undefined) next.hook = String(u.hook).trim();
+        if (u.caption !== undefined) next.caption = String(u.caption).trim();
+        if (u.hashtags !== undefined) next.hashtags = String(u.hashtags).trim();
+        if (u.platform !== undefined) next.platform = String(u.platform).trim();
+        if (u.imageUrl !== undefined) next.imageUrl = String(u.imageUrl).trim();
+        if (u.videoUrl !== undefined) next.videoUrl = String(u.videoUrl).trim();
+        if (u.reelScript !== undefined) next.reelScript = String(u.reelScript).trim();
+        if (u.status !== undefined) next.status = String(u.status).trim();
+        if (u.directorNotes !== undefined) next.directorNotes = String(u.directorNotes).trim();
+        drafts[targetIdx] = next;
+        updatedDrafts++;
+        changed = true;
+      }
+      if (updatedDrafts > 0) {
+        applied.push(`Updated ${updatedDrafts} existing post package(s) in 📱 Post Preview & 📅 Content Calendar`);
       }
     }
 
@@ -725,7 +757,8 @@ Complete the delegated task concisely following the Campus Constitution (zero pu
 ARTICLE IV (RADICAL HONESTY):
 - NEVER invent fake file paths (like /shared/...), fake folders, or claim you edited UI code / dashboards.
 - To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
-- To save a real post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "imageUrl": "/assets/social-media/...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
+- To UPDATE an existing post/Reel in 📱 Post Preview AND 📅 Content Calendar (never invent a fake update!), put { "id": "exact_draft_id_from_inventory", "hook": "...", "caption": "...", "hashtags": "...", "imageUrl": "..." } inside deliverables.updateDrafts.
+- To save a NEW post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "imageUrl": "/assets/social-media/...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
 - To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
 - LIVE RTX 5090 COMFYUI RENDERING (RORY): If you are Rory (Media Pipeline Technician) and asked to render an Instagram image, put { "title": "...", "personaTag": "Justia" | "Sacred Justia" | "Olivier" | "Palette" | "Mamonir", "positivePrompt": "detailed anime scene description (NEVER include the word horns for Justia)", "negativePrompt": "" } inside deliverables.comfyRenders — the bridge will ACTUALLY render it live on Ray's RTX 5090 using WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE and drop it straight into 🖼️ Digital Media Vault!
 - Everything you save is 100% visible to Director Amarette — never hide files from her.${liveStudioContext}
@@ -734,6 +767,7 @@ Return strict JSON ONLY:
   "agentReply": "1-3 sentence honest report back to ${cfg.head.name} naming the exact real Studio tab & doc title you saved",
   "actionTaken": "Short truthful summary of what you produced",
   "deliverables": {
+    "updateDrafts": [],
     "newDrafts": [],
     "newDocs": [],
     "newNotes": [],
