@@ -15,6 +15,7 @@ import {
 import { StudioBiblesView } from './StudioBiblesView';
 import { StudioDocsView } from './StudioDocsView';
 import { StudioMediaVaultView } from './StudioMediaVaultView';
+import { StudioPostPreviewView } from './StudioPostPreviewView';
 import { StudioCalendarView } from './StudioCalendarView';
 import {
   DEFAULT_STUDIO_SHEETS,
@@ -29,6 +30,7 @@ export type StudioNavId =
   | 'bibles'
   | 'docs'
   | 'vault'
+  | 'preview'
   | 'calendar'
   | 'sheets'
   | 'notes';
@@ -45,6 +47,7 @@ const NAV_ITEMS: Array<{ id: StudioNavId; icon: string; label: string; group: st
   { id: 'bibles', icon: '📖', label: 'Character Bibles', group: 'Creative & Lore' },
   { id: 'docs', icon: '📄', label: 'Docs & Scripts', group: 'Creative & Lore' },
   { id: 'vault', icon: '🖼️', label: 'Digital Media Vault', group: 'Production' },
+  { id: 'preview', icon: '📱', label: 'Post Preview', group: 'Production' },
   { id: 'calendar', icon: '📅', label: 'Content Calendar', group: 'Production' },
   { id: 'sheets', icon: '📊', label: 'Production Sheets', group: 'Operations' },
   { id: 'notes', icon: '📝', label: "Director's Notes", group: 'Operations' },
@@ -110,7 +113,7 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
       scheduledDate: new Date().toISOString().slice(0, 10),
     };
     persist({ contentDrafts: [newDraft, ...data.contentDrafts] });
-    setActiveNav('calendar');
+    setActiveNav('preview');
   }
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.id === activeNav) || NAV_ITEMS[0];
@@ -121,6 +124,7 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
     if (id === 'bibles') return data.personas.length;
     if (id === 'docs') return (data.documents || []).length;
     if (id === 'vault') return vaultCount;
+    if (id === 'preview') return data.contentDrafts.length;
     if (id === 'calendar') return data.contentDrafts.length;
     if (id === 'sheets') return sheetCount;
     if (id === 'notes') return (data.notes || []).length;
@@ -273,16 +277,22 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => setActiveNav('bibles')}
+                    onClick={() => setActiveNav('preview')}
                     className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold cursor-pointer"
                   >
-                    📖 Open Character Bibles
+                    📱 Open Post Preview
+                  </button>
+                  <button
+                    onClick={() => setActiveNav('bibles')}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    📖 Character Bibles
                   </button>
                   <button
                     onClick={() => setActiveNav('vault')}
                     className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold cursor-pointer"
                   >
-                    🖼️ Open Media Vault
+                    🖼️ Media Vault
                   </button>
                 </div>
               </div>
@@ -432,6 +442,17 @@ export function SocialStudioShell({ role, userEmail, onClose }: SocialStudioShel
               canEdit={canEdit}
               onSaveVault={(next: MediaVaultItem[]) => persist({ vaultItems: next })}
               onStageToCalendar={handleStageFromVault}
+            />
+          )}
+
+          {activeNav === 'preview' && (
+            <StudioPostPreviewView
+              drafts={data.contentDrafts}
+              personas={data.personas}
+              vaultItems={data.vaultItems || []}
+              canEdit={canEdit}
+              onSaveDrafts={(next: ContentDraftItem[]) => persist({ contentDrafts: next })}
+              onAskFaye={sendToFaye}
             />
           )}
 

@@ -9,7 +9,7 @@ interface StudioMediaVaultViewProps {
   onStageToCalendar: (item: MediaVaultItem) => void;
 }
 
-const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
+export const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
     id: 'builtin_justia_post1_debut',
     title: 'Justia Post 1 — Nervous Kitchen Debut (Spatula Pose)',

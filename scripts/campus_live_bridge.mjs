@@ -426,9 +426,13 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
         drafts.unshift({
           id: `cd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
           personaName: String(d?.personaName || 'Social Persona'),
-          platform: String(d?.platform || 'Instagram'),
+          platform: String(d?.platform || 'Instagram Photo'),
+          hook: d?.hook ? String(d.hook).trim() : undefined,
           caption: captionText,
+          hashtags: d?.hashtags ? String(d.hashtags).trim() : undefined,
           visualPrompt: String(d?.visualPrompt || ''),
+          imageUrl: d?.imageUrl ? String(d.imageUrl).trim() : undefined,
+          videoUrl: d?.videoUrl ? String(d.videoUrl).trim() : undefined,
           reelScript: d?.reelScript ? String(d.reelScript) : undefined,
           status: 'Draft Ready',
         });
@@ -436,7 +440,7 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
         changed = true;
       }
       if (savedDrafts > 0) {
-        applied.push(`Saved ${savedDrafts} draft(s) in 📅 Content Calendar`);
+        applied.push(`Saved ${savedDrafts} post package(s) in 📱 Post Preview & 📅 Content Calendar`);
       }
     }
 
@@ -622,8 +626,9 @@ async function processDeptInbox(deptId, snapData) {
 - Every single file you save is 100% visible to Executive Producer (Director Amarette) immediately in her Cairnspire Media Studio tabs:
   • 📄 Docs & Scripts tab (all strategy docs, audits, scripts, manifests — saved via deliverables.newDocs)
   • 📖 Character Bibles tab (all persona dossiers)
-  • 📅 Content Calendar tab (all scheduled posts & drafts — saved via deliverables.newDrafts)
   • 🖼️ Digital Media Vault tab (all pictures & Reels)
+  • 📱 Post Preview tab (single-screen Instagram mobile preview showing picture/video + 3-second hook + caption + hashtags together — saved via deliverables.newDrafts)
+  • 📅 Content Calendar tab (all scheduled posts & drafts — saved via deliverables.newDrafts)
   • 📊 Production Sheets tab (spreadsheets)
   • 📝 Director's Notes tab (quick notes — saved via deliverables.newNotes)
 - Always tell Amarette the exact real Studio tab name where work is saved. Never hide or restrict any file from her.
@@ -720,7 +725,7 @@ Complete the delegated task concisely following the Campus Constitution (zero pu
 ARTICLE IV (RADICAL HONESTY):
 - NEVER invent fake file paths (like /shared/...), fake folders, or claim you edited UI code / dashboards.
 - To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
-- To save a real post/Reel draft in 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Reel", "caption": "...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
+- To save a real post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "imageUrl": "/assets/social-media/...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
 - To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
 - LIVE RTX 5090 COMFYUI RENDERING (RORY): If you are Rory (Media Pipeline Technician) and asked to render an Instagram image, put { "title": "...", "personaTag": "Justia" | "Sacred Justia" | "Olivier" | "Palette" | "Mamonir", "positivePrompt": "detailed anime scene description (NEVER include the word horns for Justia)", "negativePrompt": "" } inside deliverables.comfyRenders — the bridge will ACTUALLY render it live on Ray's RTX 5090 using WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE and drop it straight into 🖼️ Digital Media Vault!
 - Everything you save is 100% visible to Director Amarette — never hide files from her.${liveStudioContext}

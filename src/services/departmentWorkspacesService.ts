@@ -343,6 +343,7 @@ export interface ContentDraftItem {
   id: string;
   personaName: string;
   platform: string;
+  hook?: string;
   caption: string;
   visualPrompt: string;
   status: 'Idea' | 'Draft Ready' | 'Permit Needed' | 'Posted';
