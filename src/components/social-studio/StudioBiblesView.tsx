@@ -10,6 +10,7 @@ interface StudioBiblesViewProps {
 
 const DEFAULT_AVATARS = [
   { label: 'Justia (Bible v5)', url: '/assets/social-media/justia-bible-v5.png?v=5' },
+  { label: 'Olivier (Magical Winter)', url: '/assets/social-media/holiday-solo-olivier.png?v=1' },
   { label: 'Justia (Approved Bakery)', url: '/assets/social-media/justia-bakery-approved.jpg' },
   { label: 'Mamonir (Bible v5)', url: '/assets/social-media/mamonir-bible-v5.png?v=5' },
   { label: 'Palette (Bible v7)', url: '/assets/social-media/palette-bible-v5.png?v=7' },
