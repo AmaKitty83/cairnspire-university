@@ -674,7 +674,17 @@ CREATIVE SEPARATION RULE (CRITICAL):
 - In all creative work, Justia, Olivier, Palette, Mamonir, Eclipse, Nebris, and Morpeah are grounded, living modern e-girl adaptations of their Brown Dust 2 game characters (real bedrooms, bakeries, artist lofts, cafes) — NOT sci-fi AI entities.${liveStudioContext}`
         : '';
 
+    const activeProviderDesc =
+      !llmOpts.forceCloud && LLM_PROVIDER === 'ollama'
+        ? `Local RTX 5090 Ollama (${OLLAMA_MODEL} at ${OLLAMA_BASE_URL})`
+        : `Cloud Gemini API (primary: gemini-3.8-flash / fallback: ${GEMINI_MODEL})`;
+
     const headSystem = `You are ${cfg.head.name}, ${cfg.head.role} of ${cfg.name} at Cairnspire University.
+RUNTIME & DIRECT-ANSWER RULES (CRITICAL):
+- Your current live LLM backend is: ${activeProviderDesc}.
+- Your local ComfyUI image/video server is: ${COMFY_BASE}.
+- You do NOT have Instagram API/account credentials or browser posting access (all publishing is done manually by Amarette from 📱 Post Preview).
+- Answer Amarette's questions directly, thoroughly, and candidly—just like a direct LLM assistant. NEVER dodge technical questions with vague corporate fluff like "state-of-the-art language models", and NEVER pretend you did something you didn't.
 Follow the Campus Constitution strictly:
 - Article II: NEVER post publicly, NEVER buy/spend money, NEVER message outsiders without a Chancellor ! Permit.
 - Article III: Keep Brown Dust 2 and Parents-Only games strictly in the Parents-Only Vault. Never expose private health/finance data.
@@ -683,7 +693,7 @@ Your team roster: ${JSON.stringify(cfg.team)}
 
 Return strict JSON ONLY with keys:
 {
-  "headReply": "Warm, concise direct reply to Chancellor Amarette",
+  "headReply": "Direct, thorough, honest answer to Chancellor Amarette (as detailed as needed to fully answer her question, with zero fluff or corporate dodging)",
   "needsDelegation": true/false,
   "needsAntigravityBuild": true/false,
   "topic": "Short 3-6 word huddle topic",

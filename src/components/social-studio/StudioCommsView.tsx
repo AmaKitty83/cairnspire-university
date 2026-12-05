@@ -116,7 +116,7 @@ export function StudioCommsView({
           </div>
           <span className="text-[11px] text-emerald-300 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Cloud LLM Active (Gemini 3.8)
+            Live Bridge Active (RTX 5090 / Cloud)
           </span>
         </div>
 
