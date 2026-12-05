@@ -11,13 +11,33 @@ interface StudioMediaVaultViewProps {
 
 export const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
-    id: 'builtin_justia_post2_chef',
-    title: 'Justia Post 2 — Personal Chef (Stew & Herbs POV)',
+    id: 'builtin_justia_post2_s1',
+    title: 'Justia Post 2 (Slide 1) — Personal Chef Plating Stew',
     mediaType: 'image',
-    url: '/assets/social-media/justia-post2-chef.png?v=1',
+    url: '/assets/social-media/justia-post2-s1-stew.png?v=1',
     personaTag: 'Justia',
     status: 'Approved',
-    notes: 'Post 2 of Justia 10-Post Rollout: POV Personal Chef plating steaming stew with fresh herbs (WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE).',
+    notes: 'Post 2 Carousel Slide 1: Blue-and-white off-shoulder blouse + waist apron, plating stew with ladle (RTX 5090).',
+    createdAt: '2026-12-05',
+  },
+  {
+    id: 'builtin_justia_post2_s2',
+    title: 'Justia Post 2 (Slide 2) — Chopping Fresh Herbs',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-post2-s2-herbs.png?v=1',
+    personaTag: 'Justia',
+    status: 'Approved',
+    notes: 'Post 2 Carousel Slide 2: Blue-and-white off-shoulder blouse + waist apron, chopping fresh herbs (RTX 5090).',
+    createdAt: '2026-12-05',
+  },
+  {
+    id: 'builtin_justia_post2_s3',
+    title: 'Justia Post 2 (Slide 3) — Dinner Is Served',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-post2-s3-serve.png?v=1',
+    personaTag: 'Justia',
+    status: 'Approved',
+    notes: 'Post 2 Carousel Slide 3: Blue-and-white off-shoulder blouse + waist apron, serving steaming stew (RTX 5090).',
     createdAt: '2026-12-05',
   },
   {

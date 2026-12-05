@@ -371,6 +371,7 @@ export interface ContentDraftItem {
   visualPrompt: string;
   status: 'Idea' | 'Draft Ready' | 'Permit Needed' | 'Posted';
   imageUrl?: string;
+  carouselUrls?: string[];
   videoUrl?: string;
   reelScript?: string;
   scheduledDate?: string;

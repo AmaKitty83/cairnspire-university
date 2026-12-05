@@ -48,6 +48,7 @@ export function StudioPostPreviewView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
+  const [slideIdx, setSlideIdx] = useState(0);
 
   // Local editable form state synced to selected draft
   const selectedDraft = useMemo(
@@ -85,7 +86,18 @@ export function StudioPostPreviewView({
     setEditVideoUrl(selectedDraft.videoUrl || '');
     setEditReelScript(selectedDraft.reelScript || '');
     setEditDirectorNotes(selectedDraft.directorNotes || '');
+    setSlideIdx(0);
   }, [selectedDraft, selectedId]);
+
+  const carouselSlides = useMemo(() => {
+    const list = Array.isArray(selectedDraft?.carouselUrls)
+      ? selectedDraft.carouselUrls.filter(Boolean)
+      : [];
+    if (list.length > 0) return list;
+    return editImageUrl ? [editImageUrl] : [];
+  }, [selectedDraft?.carouselUrls, editImageUrl]);
+
+  const activeSlideUrl = carouselSlides[slideIdx] || carouselSlides[0] || editImageUrl;
 
   const allVaultAssets = useMemo(() => {
     const seen = new Set<string>();
@@ -444,12 +456,52 @@ export function StudioPostPreviewView({
                     playsInline
                     className="w-full h-full object-cover"
                   />
-                ) : editImageUrl ? (
-                  <img
-                    src={editImageUrl}
-                    alt={editPersona}
-                    className="w-full h-full object-cover object-top"
-                  />
+                ) : activeSlideUrl ? (
+                  <>
+                    <img
+                      src={activeSlideUrl}
+                      alt={editPersona}
+                      className="w-full h-full object-cover object-top"
+                    />
+                    {carouselSlides.length > 1 && (
+                      <>
+                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-white">
+                          {slideIdx + 1} / {carouselSlides.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSlideIdx((i) => (i - 1 + carouselSlides.length) % carouselSlides.length)
+                          }
+                          className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white text-xs font-bold flex items-center justify-center cursor-pointer"
+                          aria-label="Previous slide"
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSlideIdx((i) => (i + 1) % carouselSlides.length)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white text-xs font-bold flex items-center justify-center cursor-pointer"
+                          aria-label="Next slide"
+                        >
+                          ›
+                        </button>
+                        <div className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                          {carouselSlides.map((_, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setSlideIdx(idx)}
+                              className={`w-1.5 h-1.5 rounded-full cursor-pointer ${
+                                idx === slideIdx ? 'bg-white' : 'bg-white/40'
+                              }`}
+                              aria-label={`Slide ${idx + 1}`}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </>
                 ) : (
                   <div className="p-6 text-center space-y-3">
                     <div className="text-4xl opacity-60">🖼️</div>
