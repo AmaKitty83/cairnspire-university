@@ -11,6 +11,16 @@ interface StudioMediaVaultViewProps {
 
 export const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
+    id: 'builtin_justia_post2_chef',
+    title: 'Justia Post 2 — Personal Chef (Stew & Herbs POV)',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-post2-chef.png?v=1',
+    personaTag: 'Justia',
+    status: 'Approved',
+    notes: 'Post 2 of Justia 10-Post Rollout: POV Personal Chef plating steaming stew with fresh herbs (WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE).',
+    createdAt: '2026-12-05',
+  },
+  {
     id: 'builtin_justia_post1_debut',
     title: 'Justia Post 1 — Nervous Kitchen Debut (Spatula Pose)',
     mediaType: 'image',
