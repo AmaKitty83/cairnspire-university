@@ -40,7 +40,7 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const rawGeminiModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 const GEMINI_MODEL = rawGeminiModel === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : rawGeminiModel;
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://192.168.1.128:11434').replace(/\/+$/, '');
-const OLLAMA_MODEL = (process.env.OLLAMA_MODEL || 'qwen3:30b-a3b').trim();
+const OLLAMA_MODEL = (process.env.OLLAMA_MODEL || 'qwen2.5:32b').trim();
 
 if (LLM_PROVIDER === 'gemini' && !GEMINI_API_KEY) {
   console.error('Set GEMINI_API_KEY in .env.local (or set LLM_PROVIDER=ollama for local RTX 5090).');
@@ -111,6 +111,10 @@ async function callLLM(systemPrompt, userPrompt, opts = {}) {
         model: OLLAMA_MODEL,
         stream: false,
         format: 'json',
+        options: {
+          temperature: 0.35,
+          num_ctx: 16384,
+        },
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
@@ -648,7 +652,7 @@ async function processDeptInbox(deptId, snapData) {
       .join('\n');
 
     const liveStudioContext = deptId === 'social-media' ? await getSocialMediaLiveContext() : '';
-    const llmOpts = { forceCloud: deptId === 'social-media' };
+    const llmOpts = { forceCloud: LLM_PROVIDER !== 'ollama' && deptId === 'social-media' };
 
     const studioRealLocations =
       deptId === 'social-media'
