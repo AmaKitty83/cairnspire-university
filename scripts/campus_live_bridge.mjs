@@ -102,6 +102,53 @@ const DEPT_CONFIG = {
   },
 };
 
+const OLLAMA_VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || 'qwen2.5vl:7b').trim();
+
+async function describeAttachedImage(dataUrl) {
+  try {
+    const m = String(dataUrl || '').match(/^data:image\/[^;]+;base64,(.+)$/i);
+    if (!m) return '';
+    const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(25000),
+      body: JSON.stringify({
+        model: OLLAMA_VISION_MODEL,
+        stream: false,
+        messages: [
+          {
+            role: 'user',
+            content:
+              'Describe this image concisely and accurately for our social media creative team (character appearance, outfit, pose, expression, setting, objects, lighting, and any text).',
+            images: [m[1]],
+          },
+        ],
+      }),
+    });
+    if (!res.ok) return '';
+    const data = await res.json();
+    return String(data?.message?.content || '').trim();
+  } catch (err) {
+    console.warn('[Vision]', err.message);
+    return '';
+  }
+}
+
+function sanitizeStudioMediaUrl(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return undefined;
+  if (s.startsWith('data:image/') || s.startsWith('https://')) return s;
+  if (s.startsWith('/assets/social-media/')) {
+    const filePart = s.slice('/assets/social-media/'.length).split('?')[0];
+    if (filePart && fs.existsSync(path.join(STUDIO_ASSETS_DIR, filePart))) {
+      return s;
+    }
+    console.warn(`[Sanitize] Blocked non-existent studio asset URL: ${s}`);
+    return undefined;
+  }
+  return undefined;
+}
+
 async function callLLM(systemPrompt, userPrompt, opts = {}) {
   const forceCloud = Boolean(opts.forceCloud);
   if (!forceCloud && LLM_PROVIDER === 'ollama') {
@@ -238,7 +285,7 @@ function pngToCompactJpegDataUrl(pngPath) {
     const ps = `
 Add-Type -AssemblyName System.Drawing
 $img = [System.Drawing.Image]::FromFile('${pngPath.replace(/'/g, "''")}')
-$maxW = 640
+$maxW = 420
 $scale = [Math]::Min(1.0, $maxW / $img.Width)
 $w = [int]($img.Width * $scale)
 $h = [int]($img.Height * $scale)
@@ -249,7 +296,7 @@ $g.DrawImage($img, 0, 0, $w, $h)
 $ms = New-Object System.IO.MemoryStream
 $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
 $ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
-$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]78)
+$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]70)
 $bmp.Save($ms, $codec, $ep)
 [Convert]::ToBase64String($ms.ToArray())
 $g.Dispose(); $bmp.Dispose(); $img.Dispose(); $ms.Dispose()
@@ -392,21 +439,19 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
           console.log(`[ComfyUI] ${authorName} rendering "${job.title || 'asset'}" on RTX 5090...`);
           const item = await renderOnComfyUI(job);
           vaultItems.unshift(item);
-          // Keep at most 6 inline dataURLs in Firestore doc to stay well under 1MB limit
-          let inlineCount = 0;
-          for (let k = 0; k < vaultItems.length; k++) {
-            if (String(vaultItems[k]?.url || '').startsWith('data:image/')) {
-              inlineCount++;
-              if (inlineCount > 6) {
-                vaultItems[k] = {
-                  ...vaultItems[k],
-                  url: `/assets/social-media/${vaultItems[k].id}.png`,
-                };
-              }
-            }
+          // Keep up to 6 compact inline JPEG previews in Firestore (~25-35KB each) to stay well under 1MB limit
+          const inlineItems = vaultItems.filter((v) => String(v?.url || '').startsWith('data:image/'));
+          if (inlineItems.length > 6) {
+            const dropId = inlineItems[inlineItems.length - 1]?.id;
+            const dropIdx = vaultItems.findIndex((v) => v.id === dropId);
+            if (dropIdx >= 0) vaultItems.splice(dropIdx, 1);
           }
           renderedCount++;
           renderedTitles.push(item.title);
+          if (item.url) {
+            if (!deliverables._renderedUrls) deliverables._renderedUrls = [];
+            deliverables._renderedUrls.push(item.url);
+          }
           changed = true;
         } catch (err) {
           console.warn(`[ComfyUI] Render failed:`, err.message);
@@ -438,7 +483,10 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
         if (u.caption !== undefined) next.caption = String(u.caption).trim();
         if (u.hashtags !== undefined) next.hashtags = String(u.hashtags).trim();
         if (u.platform !== undefined) next.platform = String(u.platform).trim();
-        if (u.imageUrl !== undefined) next.imageUrl = String(u.imageUrl).trim();
+        if (u.imageUrl !== undefined) {
+          const validImg = sanitizeStudioMediaUrl(u.imageUrl);
+          if (validImg) next.imageUrl = validImg;
+        }
         if (u.videoUrl !== undefined) next.videoUrl = String(u.videoUrl).trim();
         if (u.reelScript !== undefined) next.reelScript = String(u.reelScript).trim();
         if (u.status !== undefined) next.status = String(u.status).trim();
@@ -460,6 +508,10 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
             ? d.trim()
             : String(d?.caption || d?.text || d?.title || '').trim();
         if (!captionText) continue;
+        const validImageUrl =
+          sanitizeStudioMediaUrl(d?.imageUrl) ||
+          (Array.isArray(deliverables._renderedUrls) ? deliverables._renderedUrls[0] : undefined) ||
+          (deliverables._huddleFallbackImageUrl || undefined);
         drafts.unshift({
           id: `cd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
           personaName: String(d?.personaName || 'Social Persona'),
@@ -468,7 +520,7 @@ async function applyDeliverables(deptId, deliverables, authorName = 'Agent') {
           caption: captionText,
           hashtags: d?.hashtags ? String(d.hashtags).trim() : undefined,
           visualPrompt: String(d?.visualPrompt || ''),
-          imageUrl: d?.imageUrl ? String(d.imageUrl).trim() : undefined,
+          imageUrl: validImageUrl,
           videoUrl: d?.videoUrl ? String(d.videoUrl).trim() : undefined,
           reelScript: d?.reelScript ? String(d.reelScript) : undefined,
           status: 'Draft Ready',
@@ -703,9 +755,16 @@ Return strict JSON ONLY with keys:
   ]
 }`;
 
+    const attachedVisionNotes = userMsg.imageUrl
+      ? await describeAttachedImage(userMsg.imageUrl)
+      : '';
+    const visionBlock = attachedVisionNotes
+      ? `\n[ATTACHED IMAGE FROM AMARETTE — SEEN VIA ${OLLAMA_VISION_MODEL}]:\n${attachedVisionNotes}\n`
+      : '';
+
     const headRaw = await callLLM(
       headSystem,
-      `Recent chat:\n${recentHistory}\n\nRespond to the latest message from ${userMsg.senderName}.`,
+      `Recent chat:\n${recentHistory}${visionBlock}\n\nRespond to the latest message from ${userMsg.senderName}.`,
       llmOpts
     );
     const headPlan = safeParseJson(headRaw, {
@@ -770,10 +829,10 @@ Return strict JSON ONLY with keys:
           const agentSystem = `You are ${asgn.assigneeName} (${asgn.assigneeRole}) inside ${cfg.name} at Cairnspire University.
 Complete the delegated task concisely following the Campus Constitution (zero public posting, zero purchases, Instagram-TOS-safe zero-nudity fan/parody content for Social Media, Parents-Only separation for BD2).
 ARTICLE IV (RADICAL HONESTY):
-- NEVER invent fake file paths (like /shared/...), fake folders, or claim you edited UI code / dashboards.
+- NEVER invent fake file paths (like /shared/... or made-up /assets/social-media/... filenames!), fake folders, or claim you edited UI code / dashboards.
 - To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
 - To UPDATE an existing post/Reel in 📱 Post Preview AND 📅 Content Calendar (never invent a fake update!), put { "id": "exact_draft_id_from_inventory", "hook": "...", "caption": "...", "hashtags": "...", "imageUrl": "..." } inside deliverables.updateDrafts.
-- To save a NEW post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "imageUrl": "/assets/social-media/...", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts.
+- To save a NEW post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts (omit imageUrl unless using an exact existing file; if Rory renders in the same huddle, his image is auto-attached!).
 - To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
 - LIVE RTX 5090 COMFYUI RENDERING (RORY): If you are Rory (Media Pipeline Technician) and asked to render an Instagram image, put { "title": "...", "personaTag": "Justia" | "Sacred Justia" | "Olivier" | "Palette" | "Mamonir", "positivePrompt": "detailed anime scene description (NEVER include the word horns for Justia)", "negativePrompt": "" } inside deliverables.comfyRenders — the bridge will ACTUALLY render it live on Ray's RTX 5090 using WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE and drop it straight into 🖼️ Digital Media Vault!
 - Everything you save is 100% visible to Director Amarette — never hide files from her.${liveStudioContext}
@@ -794,7 +853,7 @@ Return strict JSON ONLY:
           try {
             const agentRaw = await callLLM(
               agentSystem,
-              `Chancellor request: ${userMsg.text}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`,
+              `Chancellor request: ${userMsg.text}${visionBlock}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`,
               llmOpts
             );
             const agentOut = safeParseJson(agentRaw, {
@@ -816,13 +875,24 @@ Return strict JSON ONLY:
         })
       );
 
-      for (let i = 0; i < specialistResults.length; i++) {
-        const { asgn, agentOut } = specialistResults[i];
+      // Process specialists with comfyRenders first so rendered images auto-attach to newDrafts in the same huddle
+      const orderedResults = [
+        ...specialistResults.filter((r) => Array.isArray(r.agentOut?.deliverables?.comfyRenders) && r.agentOut.deliverables.comfyRenders.length > 0),
+        ...specialistResults.filter((r) => !(Array.isArray(r.agentOut?.deliverables?.comfyRenders) && r.agentOut.deliverables.comfyRenders.length > 0)),
+      ];
+      let huddleRenderedUrl = '';
+      for (let i = 0; i < orderedResults.length; i++) {
+        const { asgn, agentOut } = orderedResults[i];
+        const deliv = agentOut.deliverables || {};
+        if (huddleRenderedUrl) deliv._huddleFallbackImageUrl = huddleRenderedUrl;
         const appliedNotes = await applyDeliverables(
           deptId,
-          agentOut.deliverables,
+          deliv,
           String(asgn.assigneeName || 'Specialist')
         );
+        if (!huddleRenderedUrl && Array.isArray(deliv._renderedUrls) && deliv._renderedUrls[0]) {
+          huddleRenderedUrl = deliv._renderedUrls[0];
+        }
         const actionLine = [agentOut.actionTaken, ...appliedNotes].filter(Boolean).join(' · ');
 
         huddleLogs.unshift({

@@ -555,43 +555,59 @@ export function StudioMediaVaultView({
     await onSaveVault(next);
   }
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !canEdit) return;
-    if (!file.type.startsWith('image/')) {
-      alert('Direct browser upload supports images (under ~700KB). For MP4 videos, paste the studio URL or ComfyUI path.');
+  async function compressAndUploadFiles(files: FileList | File[]) {
+    if (!canEdit) return;
+    const imgFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (imgFiles.length === 0) {
+      alert('Direct browser upload supports images. For MP4 videos, paste the studio URL.');
       return;
     }
-    // Compress to JPEG dataURL via canvas so it fits cleanly in Firestore
-    const img = new Image();
-    const reader = new FileReader();
-    reader.onload = () => {
-      img.onload = async () => {
-        const maxDim = 900;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        const item: MediaVaultItem = {
-          id: `vault_${Date.now().toString(36)}`,
-          title: file.name.replace(/\.[^.]+$/, ''),
-          mediaType: 'image',
-          url: dataUrl,
-          personaTag: newPersona || 'Justia',
-          status: 'Draft',
-          createdAt: new Date().toISOString().slice(0, 10),
+    const newItems: MediaVaultItem[] = [];
+    for (const file of imgFiles.slice(0, 6)) {
+      const dataUrl = await new Promise<string | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 768;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve(null);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = () => resolve(null);
+          img.src = String(reader.result);
         };
-        await onSaveVault([item, ...vaultItems]);
-        setShowAddForm(false);
-        openInspector(item);
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+      if (!dataUrl) continue;
+      newItems.push({
+        id: `vault_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        title: file.name.replace(/\.[^.]+$/, ''),
+        mediaType: 'image',
+        url: dataUrl,
+        personaTag: newPersona || 'Justia',
+        status: 'Draft',
+        createdAt: new Date().toISOString().slice(0, 10),
+      });
+    }
+    if (newItems.length > 0) {
+      await onSaveVault([...newItems, ...vaultItems]);
+      setShowAddForm(false);
+      openInspector(newItems[0]);
+    }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    if (e.target.files?.length) {
+      await compressAndUploadFiles(e.target.files);
+      e.target.value = '';
+    }
   }
 
   async function handleAddByUrl() {
@@ -714,9 +730,22 @@ export function StudioMediaVaultView({
                 placeholder="Persona tag (e.g. Justia)"
                 className="px-2.5 py-1.5 rounded-lg bg-[#0F1117] border border-white/15 text-xs text-white w-40"
               />
-              <label className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-xs font-semibold cursor-pointer">
-                Choose Image File
-                <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (e.dataTransfer.files?.length) compressAndUploadFiles(e.dataTransfer.files);
+                }}
+                className="px-3.5 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-dashed border-violet-400/50 text-violet-100 text-xs font-semibold cursor-pointer inline-block"
+              >
+                📤 Choose or Drop Images (multi-select)
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
               </label>
             </div>
           </div>

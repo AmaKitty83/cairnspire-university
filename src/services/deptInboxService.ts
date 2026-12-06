@@ -34,6 +34,7 @@ export interface DeptChatMessage {
   senderName: string;
   senderRole?: string;
   text: string;
+  imageUrl?: string;
   createdAtIso: string;
   routing?: DirectiveRouting;
   status?: 'pending' | 'replied' | 'delegated' | 'needs_antigravity';

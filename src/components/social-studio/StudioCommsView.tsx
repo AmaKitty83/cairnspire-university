@@ -29,8 +29,30 @@ export function StudioCommsView({
   });
   const [subTab, setSubTab] = useState<'chat' | 'huddles' | 'directives'>('chat');
   const [msgText, setMsgText] = useState('');
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  function compressChatImage(file: File) {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 768;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setAttachedImage(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
 
   const roster = DEPARTMENT_ROSTERS['social-media'];
 
@@ -53,7 +75,7 @@ export function StudioCommsView({
 
   async function handleSend(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!canEdit || !msgText.trim() || sending) return;
+    if (!canEdit || (!msgText.trim() && !attachedImage) || sending) return;
     setSending(true);
     try {
       const msg: DeptChatMessage = {
@@ -61,7 +83,8 @@ export function StudioCommsView({
         sender: 'chancellor',
         senderName: 'Executive Producer (Amarette)',
         senderRole: 'Director',
-        text: msgText.trim(),
+        text: msgText.trim() || 'Please review this attached image.',
+        ...(attachedImage ? { imageUrl: attachedImage } : {}),
         createdAtIso: new Date().toISOString(),
         routing: 'local_5090',
         status: 'pending',
@@ -72,6 +95,7 @@ export function StudioCommsView({
         userEmail
       );
       setMsgText('');
+      setAttachedImage(null);
     } finally {
       setSending(false);
     }
@@ -150,6 +174,13 @@ export function StudioCommsView({
                           <span className="text-amber-300 animate-pulse">⏳ Faye is thinking...</span>
                         )}
                       </div>
+                      {m.imageUrl && (
+                        <img
+                          src={m.imageUrl}
+                          alt="Attached"
+                          className="mb-2 max-h-60 rounded-xl border border-white/15 object-contain bg-black/40"
+                        />
+                      )}
                       <div className="whitespace-pre-wrap">{m.text}</div>
                     </div>
                   </div>
@@ -161,28 +192,70 @@ export function StudioCommsView({
             {canEdit && (
               <form
                 onSubmit={handleSend}
-                className="p-3 border-t border-white/10 bg-[#0F1117] flex gap-2 items-end"
+                className="p-3 border-t border-white/10 bg-[#0F1117] flex flex-col gap-2"
               >
-                <textarea
-                  rows={2}
-                  value={msgText}
-                  onChange={(e) => setMsgText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  placeholder="Message Faye (Showrunner) or direct any division... (Enter to send, Shift+Enter for newline)"
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-[#161922] border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400/60 resize-none"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !msgText.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0"
-                >
-                  {sending ? 'Sending...' : 'Send ➤'}
-                </button>
+                {attachedImage && (
+                  <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-[#161922] border border-rose-400/35 w-fit">
+                    <img
+                      src={attachedImage}
+                      alt="Attachment preview"
+                      className="w-12 h-12 rounded-lg object-cover border border-white/10"
+                    />
+                    <span className="text-[11px] text-slate-300">Image attached for Faye</span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedImage(null)}
+                      className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-white cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                <div className="flex gap-2 items-end">
+                  <label
+                    title="Attach image for Faye to see"
+                    className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-slate-200 cursor-pointer shrink-0"
+                  >
+                    🖼️
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) compressChatImage(f);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={msgText}
+                    onChange={(e) => setMsgText(e.target.value)}
+                    onPaste={(e) => {
+                      const item = Array.from(e.clipboardData?.items || []).find((it) =>
+                        it.type.startsWith('image/')
+                      );
+                      const file = item?.getAsFile();
+                      if (file) compressChatImage(file);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    placeholder="Message Faye (or paste/attach an image)... (Enter to send)"
+                    className="flex-1 px-3.5 py-2 rounded-xl bg-[#161922] border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400/60 resize-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || (!msgText.trim() && !attachedImage)}
+                    className="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    {sending ? 'Sending...' : 'Send ➤'}
+                  </button>
+                </div>
               </form>
             )}
           </>
