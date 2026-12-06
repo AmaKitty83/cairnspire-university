@@ -11,6 +11,26 @@ interface StudioMediaVaultViewProps {
 
 export const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
+    id: 'builtin_justia_post3_s1',
+    title: 'Justia Post 3 (Slide 1) — Morning Reset by Window',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-post3-s1-morning.png?v=1',
+    personaTag: 'Justia',
+    status: 'Approved',
+    notes: 'Post 3 Slide 1: Morning Reset on plush white bed by sunlit sheer curtains (RTX 5090).',
+    createdAt: '2026-12-06',
+  },
+  {
+    id: 'builtin_justia_post3_s2',
+    title: 'Justia Post 3 (Slide 2) — Mom’s Intervention (Olivier)',
+    mediaType: 'image',
+    url: '/assets/social-media/justia-post3-s2-olivier.png?v=1',
+    personaTag: 'Justia & Olivier',
+    status: 'Approved',
+    notes: 'Post 3 Slide 2: Olivier encouraging Justia in the sunlit bedroom (RTX 5090).',
+    createdAt: '2026-12-06',
+  },
+  {
     id: 'builtin_justia_post2_s1',
     title: 'Justia Post 2 (Slide 1) — Chopping Fresh Herbs',
     mediaType: 'image',

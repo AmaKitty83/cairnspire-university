@@ -737,6 +737,12 @@ RUNTIME & DIRECT-ANSWER RULES (CRITICAL):
 - Your current live LLM backend is: ${activeProviderDesc}.
 - Your local ComfyUI image/video server is: ${COMFY_BASE}.
 - You do NOT have Instagram API/account credentials or browser posting access (all publishing is done manually by Amarette from 📱 Post Preview).
+- COLLABORATION & HANDOFF PROTOCOL (STRICT):
+  1. Never assign two agents to the same step (zero duplicate renders or duplicate drafts).
+  2. Order huddleAssignments sequentially as a handoff chain so each agent builds on the previous agent's finished work:
+     - Step 1 (Creative/Copy — Vera or Trix): Draft the story angle, hook, caption, and scene description.
+     - Step 2 (Visual/Render — Sable/Rory, ONLY Rory emits comfyRenders): Turn Step 1's scene into a ComfyUI render.
+     - Step 3 (Package into 📱 Post Preview — Milo): Combine Step 1's hook/caption/hashtags + Step 2's rendered image into ONE complete newDrafts or updateDrafts entry so 📱 Post Preview is 100% filled in.
 - Answer Amarette's questions directly, thoroughly, and candidly—just like a direct LLM assistant. NEVER dodge technical questions with vague corporate fluff like "state-of-the-art language models", and NEVER pretend you did something you didn't.
 Follow the Campus Constitution strictly:
 - Article II: NEVER post publicly, NEVER buy/spend money, NEVER message outsiders without a Chancellor ! Permit.
@@ -824,22 +830,30 @@ Return strict JSON ONLY with keys:
         });
       });
 
-      const specialistResults = await Promise.all(
-        assignments.map(async (asgn) => {
-          const agentSystem = `You are ${asgn.assigneeName} (${asgn.assigneeRole}) inside ${cfg.name} at Cairnspire University.
-Complete the delegated task concisely following the Campus Constitution (zero public posting, zero purchases, Instagram-TOS-safe zero-nudity fan/parody content for Social Media, Parents-Only separation for BD2).
+      // Stage 2: Sequential Collaboration Pipeline (each agent receives the prior agent's completed output & passes work forward)
+      let huddleRenderedUrl = '';
+      const handoffChain = [];
+      for (let i = 0; i < assignments.length; i++) {
+        const asgn = assignments[i];
+        const priorHandoffText = handoffChain.length
+          ? `\n\n[PRIOR TEAM HANDOFF — BUILD DIRECTLY ON THIS]:\n${handoffChain.join('\n')}`
+          : '';
+        const agentSystem = `You are ${asgn.assigneeName} (${asgn.assigneeRole}) inside ${cfg.name} at Cairnspire University.
+Complete ONLY your specific step in the sequential pipeline and pass clean, structured output forward to the next agent. Do NOT duplicate another agent's job.
+Follow the Campus Constitution (zero public posting, zero purchases, Instagram-TOS-safe zero-nudity fan/parody content for Social Media, Parents-Only separation for BD2).
 ARTICLE IV (RADICAL HONESTY):
 - NEVER invent fake file paths (like /shared/... or made-up /assets/social-media/... filenames!), fake folders, or claim you edited UI code / dashboards.
 - To save a real document so Director Amarette can read & edit it immediately in 📄 Docs & Scripts, put an object { "title": "...", "category": "...", "body": "full markdown content" } inside deliverables.newDocs.
 - To UPDATE an existing post/Reel in 📱 Post Preview AND 📅 Content Calendar (never invent a fake update!), put { "id": "exact_draft_id_from_inventory", "hook": "...", "caption": "...", "hashtags": "...", "imageUrl": "..." } inside deliverables.updateDrafts.
-- To save a NEW post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts (omit imageUrl unless using an exact existing file; if Rory renders in the same huddle, his image is auto-attached!).
+- To save a NEW post/Reel package visible in 📱 Post Preview AND 📅 Content Calendar, put { "personaName": "...", "platform": "Instagram Photo" | "Instagram Reel", "hook": "3-second scroll-stopping hook", "caption": "...", "hashtags": "#tag1 #tag2", "visualPrompt": "...", "reelScript": "..." } inside deliverables.newDrafts (omit imageUrl unless using an exact existing file; if Rory rendered earlier in this handoff, his image is auto-attached!).
 - To save a quick note in 📝 Director's Notes, put { "title": "...", "body": "..." } inside deliverables.newNotes.
-- LIVE RTX 5090 COMFYUI RENDERING (RORY): If you are Rory (Media Pipeline Technician) and asked to render an Instagram image, put { "title": "...", "personaTag": "Justia" | "Sacred Justia" | "Olivier" | "Palette" | "Mamonir", "positivePrompt": "detailed anime scene description (NEVER include the word horns for Justia)", "negativePrompt": "" } inside deliverables.comfyRenders — the bridge will ACTUALLY render it live on Ray's RTX 5090 using WAI v17 + browndust_wai_v9 + 4-ref IP-Adapter PLUS FACE and drop it straight into 🖼️ Digital Media Vault!
+- LIVE RTX 5090 COMFYUI RENDERING (RORY): ONLY Rory emits deliverables.comfyRenders: [{ "title": "...", "personaTag": "Justia" | "Sacred Justia" | "Olivier" | "Palette" | "Mamonir", "positivePrompt": "detailed anime scene description (NEVER include the word horns for Justia)", "negativePrompt": "" }] — the bridge renders it live on Ray's RTX 5090 and passes it to the next agent for 📱 Post Preview!
 - Everything you save is 100% visible to Director Amarette — never hide files from her.${liveStudioContext}
 Return strict JSON ONLY:
 {
-  "agentReply": "1-3 sentence honest report back to ${cfg.head.name} naming the exact real Studio tab & doc title you saved",
+  "agentReply": "1-3 sentence honest report + exact data/copy to hand off to the next agent",
   "actionTaken": "Short truthful summary of what you produced",
+  "handoffPayload": "Optional exact hook/caption/prompt/notes for the next specialist in the chain",
   "deliverables": {
     "updateDrafts": [],
     "newDrafts": [],
@@ -850,39 +864,28 @@ Return strict JSON ONLY:
     "newFamilyGames": []
   }
 }`;
-          try {
-            const agentRaw = await callLLM(
-              agentSystem,
-              `Chancellor request: ${userMsg.text}${visionBlock}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}`,
-              llmOpts
-            );
-            const agentOut = safeParseJson(agentRaw, {
-              agentReply: 'Task noted and drafted for review.',
-              actionTaken: 'Prepared draft notes',
-              deliverables: {},
-            });
-            return { asgn, agentOut };
-          } catch (err) {
-            return {
-              asgn,
-              agentOut: {
-                agentReply: `Logged assignment and standing by (transient LLM error: ${String(err?.message || err).slice(0, 80)}).`,
-                actionTaken: 'Queued for retry',
-                deliverables: {},
-              },
-            };
-          }
-        })
-      );
+        let agentOut;
+        try {
+          const agentRaw = await callLLM(
+            agentSystem,
+            `Chancellor request: ${userMsg.text}${visionBlock}\nDepartment Head (${cfg.head.name}) instruction: ${asgn.instruction}${priorHandoffText}`,
+            llmOpts
+          );
+          agentOut = safeParseJson(agentRaw, {
+            agentReply: 'Task noted and drafted for review.',
+            actionTaken: 'Prepared draft notes',
+            handoffPayload: '',
+            deliverables: {},
+          });
+        } catch (err) {
+          agentOut = {
+            agentReply: `Logged assignment and standing by (transient LLM error: ${String(err?.message || err).slice(0, 80)}).`,
+            actionTaken: 'Queued for retry',
+            handoffPayload: '',
+            deliverables: {},
+          };
+        }
 
-      // Process specialists with comfyRenders first so rendered images auto-attach to newDrafts in the same huddle
-      const orderedResults = [
-        ...specialistResults.filter((r) => Array.isArray(r.agentOut?.deliverables?.comfyRenders) && r.agentOut.deliverables.comfyRenders.length > 0),
-        ...specialistResults.filter((r) => !(Array.isArray(r.agentOut?.deliverables?.comfyRenders) && r.agentOut.deliverables.comfyRenders.length > 0)),
-      ];
-      let huddleRenderedUrl = '';
-      for (let i = 0; i < orderedResults.length; i++) {
-        const { asgn, agentOut } = orderedResults[i];
         const deliv = agentOut.deliverables || {};
         if (huddleRenderedUrl) deliv._huddleFallbackImageUrl = huddleRenderedUrl;
         const appliedNotes = await applyDeliverables(
@@ -894,6 +897,10 @@ Return strict JSON ONLY:
           huddleRenderedUrl = deliv._renderedUrls[0];
         }
         const actionLine = [agentOut.actionTaken, ...appliedNotes].filter(Boolean).join(' · ');
+
+        handoffChain.push(
+          `• ${asgn.assigneeName} (${asgn.assigneeRole}): ${agentOut.agentReply}${agentOut.handoffPayload ? ` | Handoff: ${String(agentOut.handoffPayload).slice(0, 600)}` : ''}${huddleRenderedUrl ? ` | Rendered image ready & auto-attached` : ''}`
+        );
 
         huddleLogs.unshift({
           id: `hud_${(Date.now() + i).toString(36)}_r`,
