@@ -789,14 +789,15 @@ export function StudioMediaVaultView({
       )}
 
       {/* Vault Grid */}
-      <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 content-start pb-4">
-        {filtered.map((item) => (
-          <div
-            key={item.id}
-            onClick={() => openInspector(item)}
-            className="group bg-[#161922] border border-white/10 hover:border-rose-400/50 rounded-xl overflow-hidden cursor-pointer transition flex flex-col"
-          >
-            <div className="relative aspect-[3/4] bg-[#0B0D12] overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1 pb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+          {filtered.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => openInspector(item)}
+              className="group bg-[#161922] border border-white/10 hover:border-rose-400/50 rounded-xl overflow-hidden cursor-pointer transition flex flex-col shrink-0"
+            >
+              <div className="relative w-full aspect-[3/4] shrink-0 bg-[#0B0D12] overflow-hidden">
               {item.mediaType === 'video' ? (
                 <>
                   <video
@@ -813,6 +814,7 @@ export function StudioMediaVaultView({
                 <img
                   src={item.url}
                   alt={item.title}
+                  loading="lazy"
                   className="w-full h-full object-cover object-top group-hover:scale-105 transition duration-300"
                 />
               )}
@@ -830,7 +832,7 @@ export function StudioMediaVaultView({
                 {item.status}
               </span>
             </div>
-            <div className="p-2.5 space-y-1">
+            <div className="p-2.5 space-y-1 shrink-0">
               <div className="text-xs font-semibold text-white truncate">{item.title}</div>
               <div className="flex items-center justify-between text-[10px] text-slate-400">
                 <span className="text-rose-300">{item.personaTag}</span>
@@ -839,6 +841,7 @@ export function StudioMediaVaultView({
             </div>
           </div>
         ))}
+        </div>
       </div>
 
       {/* Full-Screen Media Inspector & Picture/Video Editor Modal */}
