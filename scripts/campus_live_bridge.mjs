@@ -51,6 +51,7 @@ initializeApp({
   credential: cert(JSON.parse(fs.readFileSync(KEY_PATH, 'utf8'))),
 });
 const db = getFirestore();
+db.settings({ ignoreUndefinedProperties: true });
 
 const DEPT_CONFIG = {
   'game-center': {
