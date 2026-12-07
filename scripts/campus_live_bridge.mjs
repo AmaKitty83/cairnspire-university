@@ -355,7 +355,7 @@ async function renderOnComfyUI({ title, personaTag, positivePrompt, negativeProm
       '4': { class_type: 'EmptyLatentImage', inputs: { batch_size: 1, height: 1216, width: 832 } },
       '5': { class_type: 'CLIPTextEncode', inputs: { clip: ['3', 1], text: fullPos } },
       '6': { class_type: 'CLIPTextEncode', inputs: { clip: ['3', 1], text: fullNeg } },
-      '7': { class_type: 'KSampler', inputs: { cfg: 4.5, denoise: 1, latent_image: ['4', 0], model: ['3', 0], negative: ['6', 0], positive: ['5', 0], sampler_name: 'dpmpp_2m', scheduler: 'karras', seed: Math.floor(Math.random() * 1e9), steps: 28 } },
+      '7': { class_type: 'KSampler', inputs: { cfg: 4.5, denoise: 1, latent_image: ['4', 0], model: ['3', 0], negative: ['6', 0], positive: ['5', 0], sampler_name: 'euler', scheduler: 'normal', seed: Math.floor(Math.random() * 1e9), steps: 28 } },
       '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['1', 2] } },
       '9': { class_type: 'SaveImage', inputs: { filename_prefix: 'rory_studio', images: ['8', 0] } },
     };
