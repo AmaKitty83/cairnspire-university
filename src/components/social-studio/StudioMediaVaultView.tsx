@@ -11,6 +11,16 @@ interface StudioMediaVaultViewProps {
 
 export const BUILTIN_STUDIO_ASSETS: MediaVaultItem[] = [
   {
+    id: 'builtin_justia_post3_reel',
+    title: 'Justia Post 3 — Morning Reset Reel (MiniMax H3)',
+    mediaType: 'video',
+    url: '/assets/social-media/justia-post3-morning-reel.mp4?v=1',
+    personaTag: 'Justia',
+    status: 'Approved',
+    notes: 'Post 3 MiniMax H3 768x1152 portrait Reel: Justia sits up on the bed, hugs her knees, and looks out the sunlit window.',
+    createdAt: '2026-12-07',
+  },
+  {
     id: 'builtin_justia_post3_s1',
     title: 'Justia Post 3 (Slide 1) — Morning Reset by Window',
     mediaType: 'image',
