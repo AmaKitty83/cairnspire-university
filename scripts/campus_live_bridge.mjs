@@ -333,14 +333,33 @@ async function renderOnComfyUI({ title, personaTag, positivePrompt, negativeProm
           ? COMFY_REF_SETS.palette
           : null;
 
+  const charLora = tagLower.includes('justia')
+    ? { name: 'wai_illustrious_bd2_justia_825_steps_00001_.safetensors', weight: 0.22, trigger: 'bd2_justia' }
+    : tagLower.includes('olivier')
+      ? { name: 'wai_illustrious_bd2_olivier_570_steps_00001_.safetensors', weight: 0.4, trigger: 'bd2_olivier' }
+      : null;
+
   const baseNeg =
-    'ram horns, curved horns, large horns, demon horns, animal ears, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, blurry, nsfw, nude, naked, nipples, explicit, genitalia, underwear, deformed, 3d, photorealistic, loli, child';
+    'ram horns, curved horns, large horns, demon horns, animal ears, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, blurry, nsfw, nude, naked, nipples, explicit, genitalia, underwear, deformed, 3d, photorealistic, loli, child, thick lineart, heavy lineart, bold outlines';
   const fullNeg = negativePrompt ? `${baseNeg}, ${negativePrompt}` : baseNeg;
-  const fullPos = `masterpiece, best quality, newest, absurdres, ${String(positivePrompt || '').trim()}`;
+  const fullPos = `masterpiece, best quality, newest, absurdres, ${charLora ? `${charLora.trigger}, ` : ''}${String(positivePrompt || '').trim()}, soft painterly anime illustration, thin delicate linework`;
 
   let prompt;
   let saveNodeId;
-  if (refs) {
+  if (charLora) {
+    saveNodeId = '9';
+    prompt = {
+      '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'SDXL/WAI-Nsfw-Illustrious-17.safetensors' } },
+      '2': { class_type: 'LoraLoader', inputs: { model: ['1', 0], clip: ['1', 1], lora_name: 'browndust_wai_v9.safetensors', strength_model: 0.95, strength_clip: 0.95 } },
+      '3': { class_type: 'LoraLoader', inputs: { model: ['2', 0], clip: ['2', 1], lora_name: charLora.name, strength_model: charLora.weight, strength_clip: charLora.weight } },
+      '4': { class_type: 'EmptyLatentImage', inputs: { batch_size: 1, height: 1216, width: 832 } },
+      '5': { class_type: 'CLIPTextEncode', inputs: { clip: ['3', 1], text: fullPos } },
+      '6': { class_type: 'CLIPTextEncode', inputs: { clip: ['3', 1], text: fullNeg } },
+      '7': { class_type: 'KSampler', inputs: { cfg: 4.5, denoise: 1, latent_image: ['4', 0], model: ['3', 0], negative: ['6', 0], positive: ['5', 0], sampler_name: 'dpmpp_2m', scheduler: 'karras', seed: Math.floor(Math.random() * 1e9), steps: 28 } },
+      '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['1', 2] } },
+      '9': { class_type: 'SaveImage', inputs: { filename_prefix: 'rory_studio', images: ['8', 0] } },
+    };
+  } else if (refs) {
     saveNodeId = '17';
     prompt = {
       '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'SDXL/WAI-Nsfw-Illustrious-17.safetensors' } },
