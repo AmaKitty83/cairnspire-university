@@ -334,7 +334,7 @@ async function renderOnComfyUI({ title, personaTag, positivePrompt, negativeProm
           : null;
 
   const charLora = tagLower.includes('justia')
-    ? { name: 'wai_illustrious_bd2_justia_825_steps_00001_.safetensors', weight: 0.22, trigger: 'bd2_justia' }
+    ? { name: 'wai_illustrious_bd2_justia_v2_450_steps_00001_.safetensors', weight: 0.45, trigger: 'bd2_justia' }
     : tagLower.includes('olivier')
       ? { name: 'wai_illustrious_bd2_olivier_570_steps_00001_.safetensors', weight: 0.4, trigger: 'bd2_olivier' }
       : null;
