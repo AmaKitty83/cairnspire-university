@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FAMILY_PEOPLE,
   sanitizeGiftId,
+  subscribeSecretPublicWishList,
   type FamilyPersonProfile,
   type GiftItem,
   type GiftSection,
@@ -201,6 +202,21 @@ export function FamilyGoalsTab({
 }
 
 // 2. GIFT LISTS TAB (parents-only bought status + household No-Peeking shopping + secret relatives link)
+function normalizeGiftSections(list: GiftSection[]) {
+  return list.map((s) => ({
+    person: s.person,
+    title: s.title,
+    items: s.items.map((it) => ({
+      id: sanitizeGiftId(it.id),
+      idea: it.idea,
+      link: it.link || '',
+      price: it.price || '',
+      priority: it.priority || '',
+      occasion: it.occasion || '',
+    })),
+  }));
+}
+
 export function FamilyGiftsTab({
   activePerson,
   loggedInPerson,
@@ -251,12 +267,31 @@ export function FamilyGiftsTab({
   const [copiedLink, setCopiedLink] = useState(false);
   const [passcodeDraft, setPasscodeDraft] = useState(giftShareConfig?.passcode || '');
   const [reservingId, setReservingId] = useState<string | null>(null);
+  const [publishedSections, setPublishedSections] = useState<GiftSection[] | null>(null);
 
   useEffect(() => {
     setPasscodeDraft(giftShareConfig?.passcode || '');
   }, [giftShareConfig?.passcode]);
 
   const publicPublished = Boolean(giftShareConfig?.active && giftShareConfig?.token);
+
+  useEffect(() => {
+    if (!showParentBought || !publicPublished || !giftShareConfig?.token) {
+      setPublishedSections(null);
+      return;
+    }
+    return subscribeSecretPublicWishList(giftShareConfig.token, (res) => {
+      setPublishedSections(res.exists ? res.sections : []);
+    });
+  }, [showParentBought, publicPublished, giftShareConfig?.token]);
+
+  const hasUnsyncedChanges = useMemo(() => {
+    if (!publicPublished || publishedSections === null) return false;
+    return (
+      JSON.stringify(normalizeGiftSections(sections)) !==
+      JSON.stringify(normalizeGiftSections(publishedSections))
+    );
+  }, [publicPublished, publishedSections, sections]);
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://cairnspire-university.web.app';
   const shareUrl = publicPublished ? `${origin}/gifts?k=${giftShareConfig?.token}` : '';
@@ -278,13 +313,20 @@ export function FamilyGiftsTab({
               <div className="font-bold text-[#1e3a8a]">
                 🔒 Secret Wish List Link for Outside Relatives
               </div>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  publicPublished ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
-                }`}
-              >
-                {publicPublished ? 'Secret Link Active' : 'Paused (Bare /gifts Retired)'}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {hasUnsyncedChanges && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                    ⚠️ Unsynced Changes
+                  </span>
+                )}
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    publicPublished ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {publicPublished ? 'Secret Link Active' : 'Paused (Bare /gifts Retired)'}
+                </span>
+              </div>
             </div>
             <p className="text-[11px] text-[#1e40af]">
               Bare <code>/gifts</code> is retired so nobody in the house can peek. Share this private link
@@ -331,6 +373,13 @@ export function FamilyGiftsTab({
               </div>
             )}
 
+            {hasUnsyncedChanges && (
+              <div className="px-2.5 py-2 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-950 font-medium">
+                ⚠️ <strong>Unsynced changes:</strong> Household wish lists were updated since your last sync. Click{' '}
+                <strong>🔄 Save / Sync Secret Link</strong> below so outside relatives see the latest items.
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
               <button
                 disabled={shareBusy}
@@ -342,7 +391,9 @@ export function FamilyGiftsTab({
                     setShareBusy(false);
                   }
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#2563eb] text-white font-bold cursor-pointer disabled:opacity-50"
+                className={`px-2.5 py-1 rounded-lg text-white font-bold cursor-pointer disabled:opacity-50 ${
+                  hasUnsyncedChanges ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#2563eb]'
+                }`}
               >
                 {publicPublished ? '🔄 Save / Sync Secret Link' : '🚀 Turn On Secret Link'}
               </button>
