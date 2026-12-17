@@ -956,15 +956,15 @@ service cloud.firestore {
       match /surprises/{giftId} {
         allow read: if isValidShareToken(shareToken) &&
           exists(/databases/$(database)/documents/public_gifts_shared/$(shareToken)) &&
-          (request.auth == null || callerPersonName().size() == 0 || resource.data.forPerson != callerPersonName());
+          (request.auth == null || !(callerPersonName() in ['Amarette', 'Ray', 'Preston', 'Chase', 'Gabe', 'Liam', 'Oliver']) || resource.data.forPerson != callerPersonName());
         allow create, update: if isValidShareToken(shareToken) &&
           exists(/databases/$(database)/documents/public_gifts_shared/$(shareToken)) &&
           isValidSlug(giftId) &&
           isValidSurpriseGift(request.resource.data) &&
-          (request.auth == null || callerPersonName().size() == 0 || request.resource.data.forPerson != callerPersonName());
+          (request.auth == null || !(callerPersonName() in ['Amarette', 'Ray', 'Preston', 'Chase', 'Gabe', 'Liam', 'Oliver']) || request.resource.data.forPerson != callerPersonName());
         allow delete: if isValidShareToken(shareToken) &&
           exists(/databases/$(database)/documents/public_gifts_shared/$(shareToken)) &&
-          (request.auth == null || callerPersonName().size() == 0 || resource.data.forPerson != callerPersonName());
+          (request.auth == null || !(callerPersonName() in ['Amarette', 'Ray', 'Preston', 'Chase', 'Gabe', 'Liam', 'Oliver']) || resource.data.forPerson != callerPersonName());
       }
     }
 
