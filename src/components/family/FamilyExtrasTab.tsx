@@ -11,6 +11,7 @@ import {
   type HouseholdAnnouncementsDoc,
   type LinkGroup,
   type PublicGiftClaim,
+  type SurpriseGiftItem,
 } from '../../services/familyHubService';
 import { PersonChip } from './PersonBadge';
 
@@ -228,6 +229,7 @@ export function FamilyGiftsTab({
   parentBoughtMap,
   giftShareConfig,
   claims,
+  surprises,
   onAddGift,
   onUpdateGift,
   onDeleteGift,
@@ -247,6 +249,7 @@ export function FamilyGiftsTab({
   parentBoughtMap: Record<string, string>;
   giftShareConfig: GiftShareConfig | null;
   claims: Record<string, PublicGiftClaim>;
+  surprises?: SurpriseGiftItem[];
   onAddGift: (forPerson: string, item: Omit<GiftItem, 'id'>) => Promise<void>;
   onUpdateGift: (forPerson: string, item: GiftItem) => Promise<void>;
   onDeleteGift: (forPerson: string, giftId: string) => Promise<void>;
@@ -691,6 +694,31 @@ export function FamilyGiftsTab({
                   );
                 })}
               </div>
+
+              {!isOwnList &&
+                (() => {
+                  const secSurprises = (surprises || []).filter((sg) => sg.forPerson === sec.person);
+                  if (!secSurprises.length) return null;
+                  return (
+                    <div className="pt-2 border-t border-[#e5f3ea] space-y-1.5">
+                      <div className="text-[11px] font-bold text-[#7c5329]">
+                        🎁 Off-List Gifts from Relatives (Hidden from {sec.person})
+                      </div>
+                      {secSurprises.map((sg) => (
+                        <div
+                          key={sg.giftId}
+                          className="p-2 rounded-xl bg-[#fff8e7] border border-[#f5d08a] text-xs"
+                        >
+                          <div className="font-semibold text-[#5c3d1e]">{sg.idea}</div>
+                          <div className="text-[10px] text-[#7c5329]">
+                            {sg.claimedBy ? `From ${sg.claimedBy}` : 'From a relative'}
+                            {sg.notes ? ` · ${sg.notes}` : ''}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
             </div>
           );
         })}

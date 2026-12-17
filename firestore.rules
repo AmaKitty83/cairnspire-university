@@ -131,7 +131,7 @@ rules_version = '2';
 //     Access: Chancellor and University (`isCampusOperator`) ONLY (read & write).
 //     Retired so bare /gifts can no longer be read or written by the public or family.
 //
-// 13. Collection: public_gifts_shared/{shareToken} & subcollection claims/{giftId}
+// 13. Collection: public_gifts_shared/{shareToken} & subcollections claims/{giftId}, surprises/{giftId}
 //     Document ID ({shareToken}): high-entropy secret token ^[a-zA-Z0-9_-]{16,64}$ (16..64 chars).
 //     Parent (public_gifts_shared/{shareToken}):
 //       Access: Public `get` by valid shareToken (`allow list: if false;` prevents enumeration);
@@ -145,6 +145,16 @@ rules_version = '2';
 //         - forPerson: string (required, enum: 'Amarette' | 'Ray' | 'Preston' | 'Chase' | 'Gabe' | 'Liam' | 'Oliver')
 //         - claimed: bool (required)
 //         - claimedBy: string (optional, 0..60 chars)
+//         - updatedAt: timestamp (required)
+//     Subcollection (public_gifts_shared/{shareToken}/surprises/{giftId}):
+//       Document ID ({giftId}): lowercase slug ^[a-z0-9][a-z0-9_-]{0,63}$.
+//       Access: Token-gated read, create, update, and delete when shareToken is valid AND parent doc exists,
+//               with household "no-peeking" enforcement (`request.auth == null || callerPersonName().size() == 0 || forPerson != callerPersonName()`).
+//       Fields (isValidSurpriseGift):
+//         - forPerson: string (required, enum: 'Amarette' | 'Ray' | 'Preston' | 'Chase' | 'Gabe' | 'Liam' | 'Oliver')
+//         - idea: string (required, 1..160 chars)
+//         - claimedBy: string (optional, 0..60 chars)
+//         - notes: string (optional, 0..200 chars)
 //         - updatedAt: timestamp (required)
 //
 // 14. Collection: home_and_garden_claims/{giftId} (Server-Enforced Household "No-Peeking" Gift Claims)
@@ -641,6 +651,16 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSurpriseGift(data) {
+      return hasOnlyAllowedFields(data, ['forPerson', 'idea', 'claimedBy', 'notes', 'updatedAt']) &&
+        hasRequiredFields(data, ['forPerson', 'idea', 'updatedAt']) &&
+        data.forPerson in ['Amarette', 'Ray', 'Preston', 'Chase', 'Gabe', 'Liam', 'Oliver'] &&
+        data.idea is string && data.idea.size() >= 1 && data.idea.size() <= 160 &&
+        isValidOptionalString(data, 'claimedBy', 0, 60) &&
+        isValidOptionalString(data, 'notes', 0, 200) &&
+        data.updatedAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -931,6 +951,20 @@ service cloud.firestore {
           isValidSlug(giftId) &&
           isValidGiftClaim(request.resource.data);
         allow delete: if isCampusOperator();
+      }
+
+      match /surprises/{giftId} {
+        allow read: if isValidShareToken(shareToken) &&
+          exists(/databases/$(database)/documents/public_gifts_shared/$(shareToken)) &&
+          (request.auth == null || callerPersonName().size() == 0 || resource.data.forPerson != callerPersonName());
+        allow create, update: if isValidShareToken(shareToken) &&
+          exists(/databases/$(database)/documents/public_gifts_shared/$(shareToken)) &&
+          isValidSlug(giftId) &&
+          isValidSurpriseGift(request.resource.data) &&
+          (request.auth == null || callerPersonName().size() == 0 || request.resource.data.forPerson != callerPersonName());
+        allow delete: if isValidShareToken(shareToken) &&
+          exists(/databases/$(database)/documents/public_gifts_shared/$(shareToken)) &&
+          (request.auth == null || callerPersonName().size() == 0 || resource.data.forPerson != callerPersonName());
       }
     }
 

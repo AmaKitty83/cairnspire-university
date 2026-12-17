@@ -2,15 +2,19 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, resolveUserRoleAsync } from '../firebase';
 import {
+  addSecretPublicSurprise,
+  deleteSecretPublicSurprise,
   FAMILY_PEOPLE,
   hashPasscode,
   resolveHouseholdPersonName,
   sanitizeGiftId,
   subscribeSecretPublicClaims,
+  subscribeSecretPublicSurprises,
   subscribeSecretPublicWishList,
   toggleSecretPublicClaim,
   type GiftSection,
   type PublicGiftClaim,
+  type SurpriseGiftItem,
 } from '../services/familyHubService';
 import { PersonIcon } from './family/PersonBadge';
 
@@ -36,13 +40,20 @@ export function PublicGiftsPage() {
   const [passErr, setPassErr] = useState<string | null>(null);
 
   const [signedInPerson, setSignedInPerson] = useState('');
+  const [authChecked, setAuthChecked] = useState(false);
   const [claims, setClaims] = useState<Record<string, PublicGiftClaim>>({});
+  const [surprises, setSurprises] = useState<SurpriseGiftItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [selectedPerson, setSelectedPerson] = useState<string>('ALL');
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [claimerName, setClaimerName] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [addingSurpriseFor, setAddingSurpriseFor] = useState<string | null>(null);
+  const [surpriseIdea, setSurpriseIdea] = useState('');
+  const [surpriseBy, setSurpriseBy] = useState('');
+  const [surpriseNotes, setSurpriseNotes] = useState('');
+  const [savingSurprise, setSavingSurprise] = useState(false);
 
   useEffect(() => {
     const targets = [
@@ -61,10 +72,14 @@ export function PublicGiftsPage() {
     return onAuthStateChanged(auth, (u) => {
       if (!u?.email) {
         setSignedInPerson('');
+        setAuthChecked(true);
         return;
       }
       void resolveUserRoleAsync(u).then((r) => {
-        void resolveHouseholdPersonName(u.email || '', r).then(setSignedInPerson);
+        void resolveHouseholdPersonName(u.email || '', r).then((name) => {
+          setSignedInPerson(name);
+          setAuthChecked(true);
+        });
       });
     });
   }, []);
@@ -98,6 +113,43 @@ export function PublicGiftsPage() {
     if (!token || !gateOpen) return;
     return subscribeSecretPublicClaims(token, setClaims, (e) => setErrMsg(e.message));
   }, [token, gateOpen]);
+
+  useEffect(() => {
+    if (!token || !gateOpen || !authChecked) return;
+    return subscribeSecretPublicSurprises(token, signedInPerson, setSurprises, (e) =>
+      setErrMsg(e.message)
+    );
+  }, [token, gateOpen, authChecked, signedInPerson]);
+
+  async function handleAddSurprise(forPerson: string) {
+    if (!token || !gateOpen || !surpriseIdea.trim()) return;
+    setSavingSurprise(true);
+    setErrMsg(null);
+    try {
+      await addSecretPublicSurprise(token, forPerson, surpriseIdea, surpriseBy, surpriseNotes);
+      setAddingSurpriseFor(null);
+      setSurpriseIdea('');
+      setSurpriseBy('');
+      setSurpriseNotes('');
+    } catch (err: unknown) {
+      setErrMsg(err instanceof Error ? err.message : 'Could not save surprise gift.');
+    } finally {
+      setSavingSurprise(false);
+    }
+  }
+
+  async function handleDeleteSurprise(giftId: string) {
+    if (!token || !gateOpen) return;
+    setSavingId(giftId);
+    setErrMsg(null);
+    try {
+      await deleteSecretPublicSurprise(token, giftId);
+    } catch (err: unknown) {
+      setErrMsg(err instanceof Error ? err.message : 'Could not remove surprise gift.');
+    } finally {
+      setSavingId(null);
+    }
+  }
 
   async function handleUnlockSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -375,6 +427,104 @@ export function PublicGiftsPage() {
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {!hideClaimsForViewer && (
+                    <div className="pt-2 border-t border-[#e5f3ea] space-y-2">
+                      {surprises
+                        .filter((sg) => sg.forPerson === sec.person)
+                        .map((sg) => (
+                          <div
+                            key={sg.giftId}
+                            className="p-2.5 rounded-2xl bg-[#fff8e7] border border-[#f5d08a] flex flex-wrap items-start justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="font-bold text-[#5c3d1e]">
+                                🎁 Off-List Gift: {sg.idea}
+                              </div>
+                              <div className="flex flex-wrap gap-2 text-[11px] text-[#7c5329]">
+                                <span>🤫 Hidden from {sec.person}</span>
+                                {sg.claimedBy && <span>• From {sg.claimedBy}</span>}
+                                {sg.notes && <span>• {sg.notes}</span>}
+                              </div>
+                            </div>
+                            <button
+                              disabled={savingId === sg.giftId}
+                              onClick={() => void handleDeleteSurprise(sg.giftId)}
+                              className="text-[11px] text-[#7c5329] underline cursor-pointer shrink-0"
+                            >
+                              {savingId === sg.giftId ? 'Removing…' : 'Remove'}
+                            </button>
+                          </div>
+                        ))}
+
+                      {addingSurpriseFor === sec.person ? (
+                        <div className="p-3 rounded-2xl bg-[#f4fbf6] border border-[#95d5b2] space-y-2 text-xs">
+                          <div className="font-bold text-[#1b4332]">
+                            🎁 Add an off-list gift you got for {sec.person} (hidden from {sec.person})
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={surpriseIdea}
+                              onChange={(e) => setSurpriseIdea(e.target.value)}
+                              placeholder="What did you get? (e.g. Cozy fleece blanket)"
+                              maxLength={160}
+                              className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-[#95d5b2] bg-white"
+                              autoFocus
+                            />
+                            <input
+                              type="text"
+                              value={surpriseBy}
+                              onChange={(e) => setSurpriseBy(e.target.value)}
+                              placeholder="Your name (optional, e.g. Grandma)"
+                              maxLength={60}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#95d5b2] bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={surpriseNotes}
+                              onChange={(e) => setSurpriseNotes(e.target.value)}
+                              placeholder="Note (optional, e.g. size/color)"
+                              maxLength={200}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#95d5b2] bg-white"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              disabled={savingSurprise || !surpriseIdea.trim()}
+                              onClick={() => void handleAddSurprise(sec.person)}
+                              className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              {savingSurprise ? 'Saving…' : 'Save Off-List Gift'}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setAddingSurpriseFor(null);
+                                setSurpriseIdea('');
+                                setSurpriseBy('');
+                                setSurpriseNotes('');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#95d5b2] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setAddingSurpriseFor(sec.person);
+                            setSurpriseIdea('');
+                            setSurpriseBy('');
+                            setSurpriseNotes('');
+                          }}
+                          className="text-xs font-bold text-[#2d6a4f] hover:text-[#1b4332] underline cursor-pointer"
+                        >
+                          ＋ Got something not on {sec.person}’s list? Add it secretly
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

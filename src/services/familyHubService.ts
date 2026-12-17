@@ -1014,6 +1014,87 @@ export async function toggleSecretPublicClaim(
   });
 }
 
+export interface SurpriseGiftItem {
+  giftId: string;
+  forPerson: string;
+  idea: string;
+  claimedBy: string;
+  notes: string;
+}
+
+export function subscribeSecretPublicSurprises(
+  token: string,
+  excludePersonName: string,
+  cb: (items: SurpriseGiftItem[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  if (!token) {
+    cb([]);
+    return () => undefined;
+  }
+  const colRef = collection(db, 'public_gifts_shared', token, 'surprises');
+  const targetQuery = excludePersonName
+    ? query(
+        colRef,
+        where(
+          'forPerson',
+          'in',
+          FAMILY_PEOPLE.map((p) => p.name).filter((n) => n !== excludePersonName)
+        )
+      )
+    : colRef;
+
+  return onSnapshot(
+    targetQuery,
+    (snap) => {
+      const list: SurpriseGiftItem[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as {
+          forPerson?: string;
+          idea?: string;
+          claimedBy?: string;
+          notes?: string;
+        };
+        list.push({
+          giftId: d.id,
+          forPerson: String(data.forPerson || ''),
+          idea: String(data.idea || ''),
+          claimedBy: String(data.claimedBy || ''),
+          notes: String(data.notes || ''),
+        });
+      });
+      cb(list);
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function addSecretPublicSurprise(
+  token: string,
+  forPerson: string,
+  idea: string,
+  claimedBy: string,
+  notes = ''
+): Promise<void> {
+  const cleanId = sanitizeGiftId(
+    `sg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+  );
+  await setDoc(doc(db, 'public_gifts_shared', token, 'surprises', cleanId), {
+    forPerson,
+    idea: idea.trim().slice(0, 160),
+    claimedBy: claimedBy.trim().slice(0, 60),
+    notes: notes.trim().slice(0, 200),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteSecretPublicSurprise(
+  token: string,
+  giftId: string
+): Promise<void> {
+  await deleteDoc(doc(db, 'public_gifts_shared', token, 'surprises', sanitizeGiftId(giftId)));
+}
+
 export function subscribeHouseholdGiftClaims(
   excludePersonName: string,
   cb: (claims: Record<string, PublicGiftClaim>) => void,

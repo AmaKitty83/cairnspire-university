@@ -38,6 +38,7 @@ import {
   subscribeParentGiftBought,
   subscribeRecipes,
   subscribeSecretPublicClaims,
+  subscribeSecretPublicSurprises,
   todayDayKey,
   toggleHouseholdGiftClaim,
   unpublishSecretWishList,
@@ -62,6 +63,7 @@ import {
   type MealWeekRow,
   type PantryItem,
   type PublicGiftClaim,
+  type SurpriseGiftItem,
   type RecipeItem,
 } from '../services/familyHubService';
 import {
@@ -304,6 +306,7 @@ export function HomeAndGardenView({
   const [householdClaims, setHouseholdClaims] = useState<Record<string, PublicGiftClaim>>({});
   const [giftShareConfig, setGiftShareConfig] = useState<GiftShareConfig | null>(null);
   const [publicClaims, setPublicClaims] = useState<Record<string, PublicGiftClaim>>({});
+  const [publicSurprises, setPublicSurprises] = useState<SurpriseGiftItem[]>([]);
   const [gabeConfig, setGabeConfig] = useState<GabeConfigDoc>({
     activeScienceUnitId: '',
     assessmentEnabled: false,
@@ -397,6 +400,19 @@ export function HomeAndGardenView({
       setSyncError(err.message)
     );
   }, [isParentAuth, giftShareConfig?.active, giftShareConfig?.token]);
+
+  useEffect(() => {
+    if (!isParentAuth || !giftShareConfig?.active || !giftShareConfig.token || !loggedInPerson) {
+      setPublicSurprises([]);
+      return;
+    }
+    return subscribeSecretPublicSurprises(
+      giftShareConfig.token,
+      loggedInPerson,
+      setPublicSurprises,
+      (err) => setSyncError(err.message)
+    );
+  }, [isParentAuth, giftShareConfig?.active, giftShareConfig?.token, loggedInPerson]);
 
   useEffect(() => {
     if (!isParentAuth || !loggedInPerson) return;
@@ -1319,6 +1335,7 @@ export function HomeAndGardenView({
                 parentBoughtMap={parentGiftBought}
                 giftShareConfig={giftShareConfig}
                 claims={mergedGiftClaims}
+                surprises={publicSurprises}
                 onAddGift={async (forPerson, item: Omit<GiftItem, 'id'>) => {
                   if (!canEdit) return;
                   const newItem: GiftItem = { ...item, id: `gf_${Date.now().toString(36)}` };
