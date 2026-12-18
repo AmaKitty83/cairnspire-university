@@ -86,6 +86,7 @@ import {
 import { FamilyChatTab } from './family/FamilyChatTab';
 import { FamilyChoresTab } from './family/FamilyChoresTab';
 import {
+  FamilyGiftShoppingTab,
   FamilyGiftsTab,
   FamilyGoalsTab,
   FamilyInfoTab,
@@ -116,6 +117,7 @@ type NavPageId =
   | 'grocery'
   | 'goals'
   | 'gifts'
+  | 'shopping'
   | 'chat'
   | 'links'
   | 'info'
@@ -143,6 +145,7 @@ const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: 
     { id: 'grocery', icon: '🛒', label: 'Grocery' },
     { id: 'meals', icon: '🍽️', label: 'Meals' },
     { id: 'gifts', icon: '🎁', label: 'Gifts' },
+    { id: 'shopping', icon: '🛍️', label: 'My Gifts' },
     { id: 'links', icon: '🔗', label: 'Links' },
     { id: 'chat', icon: '💬', label: 'Chat' },
   ],
@@ -153,6 +156,7 @@ const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: 
     { id: 'chores', icon: '🧹', label: 'Chores' },
     { id: 'meals', icon: '🍽️', label: 'Meals' },
     { id: 'gifts', icon: '🎁', label: 'Gifts' },
+    { id: 'shopping', icon: '🛍️', label: 'My Gifts' },
     { id: 'links', icon: '🔗', label: 'Links' },
     { id: 'grocery', icon: '🛒', label: 'Grocery' },
     { id: 'school', icon: '🏫', label: 'School' },
@@ -166,6 +170,7 @@ const NAV_PAGES: Record<FamilyMode, Array<{ id: NavPageId; icon: string; label: 
     { id: 'grocery', icon: '🛒', label: 'Grocery' },
     { id: 'goals', icon: '🎯', label: 'Goals' },
     { id: 'gifts', icon: '🎁', label: 'Gifts' },
+    { id: 'shopping', icon: '🛍️', label: 'My Gifts' },
     { id: 'games', icon: '🎮', label: 'Games' },
     { id: 'chat', icon: '💬', label: 'Chat' },
     { id: 'links', icon: '🔗', label: 'Links' },
@@ -1400,6 +1405,20 @@ export function HomeAndGardenView({
                   if (!isParentAuth || isReadOnly || viewAs) return;
                   await unpublishSecretWishList(giftShareConfig?.token || '', actorEmail);
                 }}
+              />
+            )}
+
+            {activeTab === 'shopping' && (
+              <FamilyGiftShoppingTab
+                activePerson={activePerson}
+                loggedInPerson={loggedInPerson}
+                isParentActor={isParentAuth}
+                readOnly={isReadOnly}
+                viewAs={viewAs}
+                sections={giftSections}
+                parentBoughtMap={parentGiftBought}
+                claims={mergedGiftClaims}
+                surprises={publicSurprises}
               />
             )}
 

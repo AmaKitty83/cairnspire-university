@@ -46,6 +46,8 @@ export function PublicGiftsPage() {
   const [loaded, setLoaded] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [selectedPerson, setSelectedPerson] = useState<string>('ALL');
+  const [viewMode, setViewMode] = useState<'wishlists' | 'bought'>('wishlists');
+  const [buyerFilter, setBuyerFilter] = useState<string>('ALL');
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [claimerName, setClaimerName] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -273,6 +275,152 @@ export function PublicGiftsPage() {
               </div>
             )}
 
+            {/* View Mode Tabs: Wish Lists vs What We've Gotten */}
+            <div className="flex flex-wrap gap-2 justify-center">
+              <button
+                onClick={() => setViewMode('wishlists')}
+                className={`px-4 py-2 rounded-2xl text-xs font-bold cursor-pointer border ${
+                  viewMode === 'wishlists'
+                    ? 'bg-[#2d6a4f] text-white border-[#1b4332]'
+                    : 'bg-white text-[#1b4332] border-[#95d5b2]'
+                }`}
+              >
+                🎁 Wish Lists
+              </button>
+              <button
+                onClick={() => setViewMode('bought')}
+                className={`px-4 py-2 rounded-2xl text-xs font-bold cursor-pointer border ${
+                  viewMode === 'bought'
+                    ? 'bg-[#2d6a4f] text-white border-[#1b4332]'
+                    : 'bg-white text-[#1b4332] border-[#95d5b2]'
+                }`}
+              >
+                🛍️ What We’ve Gotten
+              </button>
+            </div>
+
+            {viewMode === 'bought' ? (
+              (() => {
+                const buyersSet = new Set<string>();
+                const grouped: Array<{
+                  person: string;
+                  items: Array<{ id: string; idea: string; by: string; kind: 'wishlist' | 'surprise'; notes?: string }>;
+                }> = [];
+
+                for (const sec of orderedSections) {
+                  if (signedInPerson && sec.person === signedInPerson) continue; // Strict No-Peeking!
+                  const list: typeof grouped[number]['items'] = [];
+                  for (const it of sec.items) {
+                    const cl = claims[sanitizeGiftId(it.id)];
+                    if (cl?.claimed) {
+                      const by = cl.claimedBy || 'Reserved';
+                      buyersSet.add(by);
+                      list.push({ id: it.id, idea: it.idea, by, kind: 'wishlist' });
+                    }
+                  }
+                  for (const sg of surprises) {
+                    if (sg.forPerson !== sec.person) continue;
+                    const by = sg.claimedBy || 'Relative';
+                    buyersSet.add(by);
+                    list.push({ id: sg.giftId, idea: sg.idea, by, kind: 'surprise', notes: sg.notes });
+                  }
+                  const filtered =
+                    buyerFilter === 'ALL' ? list : list.filter((x) => x.by === buyerFilter);
+                  if (filtered.length) grouped.push({ person: sec.person, items: filtered });
+                }
+
+                const buyers = Array.from(buyersSet).sort();
+
+                return (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-2xl bg-white border border-[#95d5b2] space-y-2.5">
+                      <div className="text-xs font-bold text-[#1b4332]">Filter by who got it:</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          onClick={() => setBuyerFilter('ALL')}
+                          className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer border ${
+                            buyerFilter === 'ALL'
+                              ? 'bg-[#2d6a4f] text-white border-[#1b4332]'
+                              : 'bg-[#f4fbf6] text-[#1b4332] border-[#95d5b2]'
+                          }`}
+                        >
+                          Everyone
+                        </button>
+                        {buyers.map((b) => (
+                          <button
+                            key={b}
+                            onClick={() => setBuyerFilter(b)}
+                            className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer border ${
+                              buyerFilter === b
+                                ? 'bg-[#2d6a4f] text-white border-[#1b4332]'
+                                : 'bg-[#f4fbf6] text-[#1b4332] border-[#95d5b2]'
+                            }`}
+                          >
+                            {b}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {!grouped.length ? (
+                      <div className="p-6 rounded-2xl bg-white border border-[#95d5b2] text-center text-xs text-[#52796f]">
+                        No reserved or off-list gifts found for this filter yet.
+                      </div>
+                    ) : (
+                      grouped.map((grp) => {
+                        const p = FAMILY_PEOPLE.find((x) => x.name === grp.person);
+                        return (
+                          <div
+                            key={grp.person}
+                            className="p-4 sm:p-5 rounded-3xl bg-white border-2 border-[#b7e4c7] shadow-sm space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between pb-2 border-b border-[#e5f3ea]">
+                              <div className="flex items-center gap-2">
+                                {p && <PersonIcon person={p} size="md" />}
+                                <h2 className="font-atlas text-lg font-bold text-[#1b4332]">
+                                  For {grp.person}
+                                </h2>
+                              </div>
+                              <span className="text-xs font-semibold text-[#40916c]">
+                                {grp.items.length} item(s)
+                              </span>
+                            </div>
+                            <ul className="space-y-2 text-xs">
+                              {grp.items.map((it) => (
+                                <li
+                                  key={it.id}
+                                  className="p-2.5 rounded-xl bg-[#f8fcf9] border border-[#dcefe2] flex flex-wrap items-center justify-between gap-2"
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="font-bold text-[#1b4332]">
+                                      {it.kind === 'surprise' ? '🎁' : '✔'} {it.idea}
+                                    </div>
+                                    {it.notes && (
+                                      <div className="text-[11px] text-[#52796f]">{it.notes}</div>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    {it.kind === 'surprise' && (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                        Off-list
+                                      </span>
+                                    )}
+                                    <span className="px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#1e40af] text-[10px] font-bold">
+                                      {it.by}
+                                    </span>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
+              <>
             {/* Person Filter Pills */}
             <div className="flex flex-wrap gap-2 justify-center">
               <button
@@ -530,6 +678,8 @@ export function PublicGiftsPage() {
                 </div>
               );
             })}
+              </>
+            )}
           </>
         )}
       </main>

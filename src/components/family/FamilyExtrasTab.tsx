@@ -727,6 +727,184 @@ export function FamilyGiftsTab({
   );
 }
 
+// 2B. MY GIFTS / WHAT WE GOT TAB (Strict No-Peeking: hides active/loggedIn person's own gifts)
+export function FamilyGiftShoppingTab({
+  activePerson,
+  loggedInPerson,
+  isParentActor,
+  readOnly,
+  viewAs,
+  sections,
+  parentBoughtMap,
+  claims,
+  surprises = [],
+}: {
+  activePerson: FamilyPersonProfile;
+  loggedInPerson: string;
+  isParentActor: boolean;
+  readOnly: boolean;
+  viewAs: string;
+  sections: GiftSection[];
+  parentBoughtMap: Record<string, string>;
+  claims: Record<string, PublicGiftClaim>;
+  surprises?: SurpriseGiftItem[];
+}) {
+  const viewerName = loggedInPerson || activePerson.name;
+  const blocked = readOnly || Boolean(viewAs) || !loggedInPerson;
+
+  const grouped = useMemo(() => {
+    const mine: Array<{
+      person: string;
+      items: Array<{ id: string; idea: string; price?: string; note?: string; kind: 'wishlist' | 'surprise' }>;
+    }> = [];
+    const others: Array<{
+      person: string;
+      items: Array<{ id: string; idea: string; by: string; price?: string; note?: string; kind: 'wishlist' | 'surprise' }>;
+    }> = [];
+
+    if (blocked) return { mine, others };
+
+    const myNameLower = viewerName.trim().toLowerCase();
+
+    for (const sec of sections) {
+      if (sec.person === viewerName) continue; // Strict No-Peeking!
+
+      const myItems: typeof mine[number]['items'] = [];
+      const otherItems: typeof others[number]['items'] = [];
+
+      for (const it of sec.items) {
+        const cl = claims[sanitizeGiftId(it.id)];
+        const boughtVal = isParentActor ? parentBoughtMap[it.id] || '' : '';
+        const isBought = Boolean(boughtVal);
+        const isClaimed = Boolean(cl?.claimed);
+        if (!isBought && !isClaimed) continue;
+
+        const byRaw = cl?.claimedBy || boughtVal.replace(/^✔\s*\(?|\)?$/g, '').trim() || 'Family';
+        const byLower = byRaw.toLowerCase();
+        const isMine =
+          byLower === myNameLower ||
+          byLower.includes(myNameLower) ||
+          boughtVal.toLowerCase().includes(myNameLower);
+
+        if (isMine) {
+          myItems.push({ id: it.id, idea: it.idea, price: it.price, kind: 'wishlist' });
+        } else {
+          otherItems.push({ id: it.id, idea: it.idea, by: byRaw, price: it.price, kind: 'wishlist' });
+        }
+      }
+
+      for (const sg of surprises) {
+        if (sg.forPerson !== sec.person) continue;
+        const byRaw = sg.claimedBy || 'Relative';
+        const isMine = byRaw.toLowerCase().includes(myNameLower);
+        if (isMine) {
+          myItems.push({ id: sg.giftId, idea: sg.idea, note: sg.notes, kind: 'surprise' });
+        } else {
+          otherItems.push({ id: sg.giftId, idea: sg.idea, by: byRaw, note: sg.notes, kind: 'surprise' });
+        }
+      }
+
+      if (myItems.length) mine.push({ person: sec.person, items: myItems });
+      if (otherItems.length) others.push({ person: sec.person, items: otherItems });
+    }
+
+    return { mine, others };
+  }, [blocked, viewerName, sections, claims, parentBoughtMap, isParentActor, surprises]);
+
+  if (blocked) {
+    return (
+      <div className="p-5 rounded-2xl bg-white border border-[#95d5b2] text-xs text-[#52796f]">
+        🔒 Switch back to your own signed-in profile to view your shopping list with No-Peeking protection.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="p-4 rounded-2xl bg-white border border-[#95d5b2] space-y-2">
+        <h2 className="font-atlas text-lg font-bold text-[#1b4332]">
+          🛍️ What {viewerName} Has Gotten
+        </h2>
+        <p className="text-[11px] text-[#40916c]">
+          🤫 No-Peeking active: everything bought or reserved for <strong>{viewerName}</strong> is hidden here.
+        </p>
+
+        {!grouped.mine.length ? (
+          <p className="text-xs text-[#52796f] pt-1">
+            You haven’t marked any gifts as bought or reserved yet.
+          </p>
+        ) : (
+          <div className="space-y-3 pt-1">
+            {grouped.mine.map((grp) => {
+              const pObj = FAMILY_PEOPLE.find((p) => p.name === grp.person);
+              return (
+                <div key={grp.person} className="p-3 rounded-xl bg-[#f4fbf6] border border-[#dcefe2] space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    {pObj ? <PersonChip person={pObj} /> : <strong className="text-xs">{grp.person}</strong>}
+                    <span className="text-[10px] font-bold text-[#2d6a4f]">{grp.items.length} item(s)</span>
+                  </div>
+                  <ul className="space-y-1 text-xs">
+                    {grp.items.map((it) => (
+                      <li key={it.id} className="flex flex-wrap items-center gap-1.5 text-[#1b4332]">
+                        <span>{it.kind === 'surprise' ? '🎁' : '✔'}</span>
+                        <span className="font-semibold">{it.idea}</span>
+                        {it.price && <span className="text-[10px] text-[#40916c]">· {it.price}</span>}
+                        {it.kind === 'surprise' && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                            Off-list
+                          </span>
+                        )}
+                        {it.note && <span className="text-[10px] text-[#52796f]">({it.note})</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="p-4 rounded-2xl bg-white border border-[#95d5b2] space-y-2">
+        <h3 className="font-atlas text-base font-bold text-[#1b4332]">
+          👀 What Everyone Else Has Gotten (Hidden from Recipients)
+        </h3>
+        {!grouped.others.length ? (
+          <p className="text-xs text-[#52796f]">No other reservations yet.</p>
+        ) : (
+          <div className="space-y-3 pt-1">
+            {grouped.others.map((grp) => {
+              const pObj = FAMILY_PEOPLE.find((p) => p.name === grp.person);
+              return (
+                <div key={grp.person} className="p-3 rounded-xl bg-[#f8fcf9] border border-[#dcefe2] space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    {pObj ? <PersonChip person={pObj} /> : <strong className="text-xs">{grp.person}</strong>}
+                    <span className="text-[10px] text-[#52796f]">{grp.items.length} reserved</span>
+                  </div>
+                  <ul className="space-y-1 text-xs">
+                    {grp.items.map((it) => (
+                      <li key={it.id} className="flex flex-wrap items-center gap-1.5 text-[#1b4332]">
+                        <span>{it.kind === 'surprise' ? '🎁' : '✔'}</span>
+                        <span className="font-semibold">{it.idea}</span>
+                        <span className="text-[10px] font-bold text-[#1d4ed8]">({it.by})</span>
+                        {it.kind === 'surprise' && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                            Off-list
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // 3. LINKS & HOUSEHOLD INFO TABS
 export function FamilyLinksTab({ groups }: { groups: LinkGroup[] }) {
   return (
