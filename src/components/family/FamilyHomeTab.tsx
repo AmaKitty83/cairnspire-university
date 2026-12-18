@@ -327,6 +327,22 @@ export function FamilyHomeTab({
             </div>
           ))}
         </div>
+
+        {/* Quick Gift Shortcut Buttons (Parents & Teens) */}
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button
+            onClick={() => onNavigateTab('gifts')}
+            className="px-3 py-1.5 rounded-xl bg-[#f4fbf6] hover:bg-[#e5f5eb] border border-[#95d5b2] text-xs font-bold text-[#1b4332] cursor-pointer"
+          >
+            🎁 Wish Lists
+          </button>
+          <button
+            onClick={() => onNavigateTab('shopping')}
+            className="px-3 py-1.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-xs font-bold text-white cursor-pointer"
+          >
+            🛍️ My Gifts (Secret)
+          </button>
+        </div>
       </div>
 
       {/* Personalized Kid Cards */}
